@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.0.5
+ * Version: 1.0.7
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -64,7 +64,7 @@ if ( $trustie_free_blocked ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.0.5' );
+	define( 'TRUSTIE_VERSION', '1.0.7' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -110,7 +110,7 @@ tracksies_register_capability( 'widget' );
 // The loader picks the highest version across all active plugins and loads at plugins_loaded priority 4.
 require_once TRUSTIE_PLUGIN_DIR . 'includes/shared/tracksies-shared-loader.php';
 tracksies_register_shared( 'brand-hub',       '1.7.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-brand-hub.php' );
-tracksies_register_shared( 'features',        '1.3.4', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-features.php' );
+tracksies_register_shared( 'features',        '2.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-features.php' );
 tracksies_register_shared( 'debug',           '1.4.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-debug.php' );
 tracksies_register_shared( 'designer-api',    '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-designer-api.php' );
 tracksies_register_shared( 'widget',          '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-widget.php' );
@@ -121,6 +121,10 @@ tracksies_register_shared( 'helpers',         '1.0.0', TRUSTIE_PLUGIN_DIR . 'inc
 tracksies_register_shared( 'menu',            '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-menu.php' );
 tracksies_register_shared( 'settings',        '1.3.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-settings.php' );
 tracksies_register_shared( 'email-style',     '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/email-templates/class-tracksies-email-style.php' );
+
+// Register Trustie Free features with the shared features system.
+// Loaded at file-load time so action hooks are registered before the features class fires them.
+require_once TRUSTIE_PLUGIN_DIR . 'includes/trustie-free-features.php';
 
 /**
  * Initialize the plugin.
@@ -194,26 +198,22 @@ add_action( 'plugins_loaded', 'trustie_init', 15 );
 /**
  * Initialize the Appsero tracker.
  *
- * The Appsero SDK is vendor-prefixed under the Trustie_Vendor\Appsero namespace
- * to prevent conflicts with other plugins that may bundle Appsero. The class_exists
- * check below ensures the library is only loaded once, even if another Tracksies
- * plugin has already loaded its own namespaced copy.
- *
  * @return void
  */
-function trustie_appsero_init_tracker() {
+function appsero_init_tracker_trustie() {
 
-	if ( ! class_exists( 'Trustie_Vendor\Appsero\Client' ) ) {
-		require_once __DIR__ . '/includes/vendor/trustie-appsero/Client.php';
+	if ( ! class_exists( 'Appsero\Client' ) ) {
+		require_once __DIR__ . '/appsero/src/Client.php';
 	}
 
-	$client = new Trustie_Vendor\Appsero\Client( '0caaf649-5f48-45e4-bb70-7c28c4984aab', 'Trustie', __FILE__ );
+	$client = new Appsero\Client( '0caaf649-5f48-45e4-bb70-7c28c4984aab', 'Trustie Free', __FILE__ );
 
-	// Deactivation reasons only — no diagnostic data collection for the free plugin.
-	$client->insights()->hide_notice()->init();
+	// Active insights
+	$client->insights()->init();
 
 }
-trustie_appsero_init_tracker();
+
+appsero_init_tracker_trustie();
 
 /**
  * Check if parent plugin (Tracksies HQ) is providing settings.

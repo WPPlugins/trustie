@@ -64,13 +64,21 @@ class Trustie_Google {
 	private function __construct() {
 		$this->register_shortcodes();
 		$this->register_ajax();
-		$this->register_styles();
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_styles' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'register_styles' ) );
 	}
 
 	/**
 	 * Register frontend styles.
+	 *
+	 * Hooked to wp_enqueue_scripts/admin_enqueue_scripts to avoid
+	 * registering styles before the enqueue hooks are available.
 	 */
-	private function register_styles() {
+	public function register_styles() {
+		if ( wp_style_is( 'trustie-google-reviews', 'registered' ) ) {
+			return;
+		}
+
 		// Find the CSS file relative to the plugin that loaded this class.
 		$css_file = 'assets/css/google-reviews.css';
 		$css_url  = '';

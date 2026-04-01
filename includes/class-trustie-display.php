@@ -230,6 +230,51 @@ class Trustie_Display {
 	}
 
 	/**
+	 * Get accurate review count and rating for a product.
+	 *
+	 * WooCommerce caches review_count and average_rating in post meta.
+	 * If the cache is stale (returns 0 when reviews exist), this method
+	 * queries approved review comments directly and updates the cache.
+	 *
+	 * @param WC_Product $product Product object.
+	 * @return array { rating: float, count: int }
+	 */
+	private function get_verified_review_data( $product ) {
+		$rating = (float) $product->get_average_rating();
+		$count  = (int) $product->get_review_count();
+
+		if ( $count < 1 ) {
+			$count = (int) get_comments( array(
+				'post_id' => $product->get_id(),
+				'type'    => 'review',
+				'status'  => 'approve',
+				'count'   => true,
+			) );
+
+			if ( $count > 0 ) {
+				$comments     = get_comments( array(
+					'post_id' => $product->get_id(),
+					'type'    => 'review',
+					'status'  => 'approve',
+				) );
+				$total_rating = 0;
+				foreach ( $comments as $comment ) {
+					$total_rating += (int) get_comment_meta( $comment->comment_ID, 'rating', true );
+				}
+				$rating = $count > 0 ? round( $total_rating / $count, 2 ) : 0;
+
+				update_post_meta( $product->get_id(), '_wc_review_count', $count );
+				update_post_meta( $product->get_id(), '_wc_average_rating', $rating );
+			}
+		}
+
+		return array(
+			'rating' => $rating,
+			'count'  => $count,
+		);
+	}
+
+	/**
 	 * Display rating on single product page.
 	 */
 	public function single_product_rating() {
@@ -239,8 +284,9 @@ class Trustie_Display {
 			return;
 		}
 
-		$rating = $product->get_average_rating();
-		$count  = $product->get_review_count();
+		$data   = $this->get_verified_review_data( $product );
+		$rating = $data['rating'];
+		$count  = $data['count'];
 
 		if ( $count < 1 ) {
 			return;
@@ -274,9 +320,15 @@ class Trustie_Display {
 		unset( $tabs['reviews'] );
 
 		// Add our reviews tab.
+		$count = 0;
+		if ( $product ) {
+			$data  = $this->get_verified_review_data( $product );
+			$count = $data['count'];
+		}
+
 		$tabs['trustie_reviews'] = array(
 			/* translators: %d: number of reviews */
-			'title'    => sprintf( __( 'Reviews (%d)', 'trustie' ), $product ? $product->get_review_count() : 0 ),
+			'title'    => sprintf( __( 'Reviews (%d)', 'trustie' ), $count ),
 			'priority' => 30,
 			'callback' => array( $this, 'render_reviews_tab' ),
 		);
@@ -425,8 +477,9 @@ class Trustie_Display {
 			return;
 		}
 
-		$rating = (float) $product->get_average_rating();
-		$count  = (int) $product->get_review_count();
+		$data   = $this->get_verified_review_data( $product );
+		$rating = $data['rating'];
+		$count  = $data['count'];
 
 		// Only output schema if there are reviews.
 		if ( $count < 1 ) {
@@ -547,6 +600,16 @@ class Trustie_Display {
 	 * @return string Modified rating HTML.
 	 */
 	public function filter_rating_html( $html, $rating, $count ) {
+		// If WC's cached rating/count is stale, try to recalculate.
+		if ( ( $rating <= 0 || $count < 1 ) ) {
+			global $product;
+			if ( $product instanceof WC_Product ) {
+				$data   = $this->get_verified_review_data( $product );
+				$rating = $data['rating'];
+				$count  = $data['count'];
+			}
+		}
+
 		if ( $rating <= 0 ) {
 			return $html;
 		}
@@ -804,36 +867,9 @@ class Trustie_Display {
 			return '';
 		}
 
-		$rating = $product->get_average_rating();
-		$count  = $product->get_review_count();
-
-		// WooCommerce caches review count in post meta — if stale, query directly.
-		if ( $count < 1 ) {
-			$count = (int) get_comments( array(
-				'post_id' => $product->get_id(),
-				'type'    => 'review',
-				'status'  => 'approve',
-				'count'   => true,
-			) );
-
-			if ( $count > 0 ) {
-				// Recalculate WC's cached average from actual comments.
-				$comments = get_comments( array(
-					'post_id' => $product->get_id(),
-					'type'    => 'review',
-					'status'  => 'approve',
-				) );
-				$total_rating = 0;
-				foreach ( $comments as $comment ) {
-					$total_rating += (int) get_comment_meta( $comment->comment_ID, 'rating', true );
-				}
-				$rating = $count > 0 ? round( $total_rating / $count, 2 ) : 0;
-
-				// Update WC cache so this recalculation only happens once.
-				update_post_meta( $product->get_id(), '_wc_review_count', $count );
-				update_post_meta( $product->get_id(), '_wc_average_rating', $rating );
-			}
-		}
+		$data   = $this->get_verified_review_data( $product );
+		$rating = $data['rating'];
+		$count  = $data['count'];
 
 		if ( $count < 1 ) {
 			return '';
@@ -877,8 +913,9 @@ class Trustie_Display {
 			return '';
 		}
 
-		$rating   = $product->get_average_rating();
-		$count    = $product->get_review_count();
+		$data     = $this->get_verified_review_data( $product );
+		$rating   = $data['rating'];
+		$count    = $data['count'];
 		$settings = $this->get_settings();
 
 		if ( $count < 1 ) {
@@ -915,8 +952,9 @@ class Trustie_Display {
 			return '';
 		}
 
-		$rating   = (float) $product->get_average_rating();
-		$count    = (int) $product->get_review_count();
+		$data     = $this->get_verified_review_data( $product );
+		$rating   = $data['rating'];
+		$count    = $data['count'];
 		$settings = $this->get_settings();
 
 		if ( $count < 1 ) {

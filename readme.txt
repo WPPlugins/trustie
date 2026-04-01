@@ -1,10 +1,10 @@
 === Trustie ===
 Contributors: tracksies
-Tags: reviews, testimonials, woocommerce reviews, google reviews, star ratings, product reviews, customer reviews, review plugin, social proof, schema markup
+Tags: reviews, testimonials, woocommerce reviews, google reviews, star ratings
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.5
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,8 +17,6 @@ Reviews, testimonials, and Google Business reviews for WordPress & WooCommerce. 
 Use it standalone for testimonials and Google reviews — no WooCommerce needed. Or pair it with WooCommerce for product reviews, star ratings, and automated review request emails. Everything stored in your database, on your server.
 
 Trustie is the free foundation of the [Tracksies](https://tracksies.com) plugin family — and it's a proper plugin, not a free-tier trap. No feature limits. No "upgrade to unlock." No monthly fees. Just reviews that work.
-
-**Switching from Judge.me?** Trustie is the self-hosted, flat-priced replacement. Your reviews, your database, your control. [Learn more about migrating](https://tracksies.com/migrate)
 
 = Works Without WooCommerce =
 
@@ -169,46 +167,23 @@ We've built Trustie with accessibility as a priority — keyboard navigation, vi
 
 == Changelog ==
 
-= 1.0.5 =
-* Fix: All CSS/JS now loaded via wp_enqueue_style/wp_enqueue_script — zero inline style/script tags
-* Fix: All output properly escaped with wp_kses_post/esc_attr/esc_html — zero phpcs suppressions
-* Fix: POST data sanitized before json_decode and regex processing
-* Fix: File paths use plugin_dir_path() instead of WP_PLUGIN_DIR
-* Fix: Appsero SDK restructured into includes/vendor/trustie-appsero/
-
-= 1.0.4 =
-* Fix: Reviews page performance — batch meta/product queries (800+ queries to ~10)
-* Fix: Floating widget CSS/fonts not loading on non-product pages
-* New: Reviews page transient caching with 5-minute TTL, auto-invalidated on review changes
-* New: Lightweight widget-only CSS enqueue — saves ~30KB on non-review pages
-
-= 1.0.3 =
-* New: Unified email system — review request emails use Brand Hub wrap_document()
-* New: All WooCommerce emails automatically styled with Brand Hub colours
-
-= 1.0.2 =
-* Fix: Designer Interface tab cleaned up (UI Style only)
-* New: Emails tab in Designer for header/footer and social link settings
-
-= 1.0.1 =
-* Fix: Review request cron now queries shipped orders when HQ is active
-* Fix: Prevent double-scheduling when both Trustie and HQ set review request due dates
-
 = 1.0.0 =
 * Initial release
-* Product review shortcodes (rating, reviews, review form)
-* Testimonial collection and display with customizable star colors
-* Google Reviews shortcode with JSON-LD schema markup
-* Floating reviews widget showing reviews from all sources
-* Standalone /reviews/ page (works without WooCommerce)
-* Review request emails after WooCommerce orders
-* Visual Designer for customizing colors and branding
-* WCAG 2.1 AA accessibility compliance
+* Google Reviews with JSON-LD schema markup for rich results
+* Testimonials with customisable submission form and auto-approval
+* WooCommerce product reviews with star summaries and rating breakdowns
+* Review request emails with configurable timing and smart cancellation
+* Floating review widget showing reviews from all sources
+* Dedicated reviews page with tabs, filtering, and pagination
+* Visual Designer with theme colour detection
+* Import tools for Strong Testimonials, Easy Testimonials, and Starter Templates
+* Comment-to-review conversion for WooCommerce
+* Product rating sync
+* Feature toggles for granular control
+* Built-in debug logging
+* WCAG 2.1 AA accessibility throughout
 
 == Upgrade Notice ==
-
-= 1.0.5 =
-Security and compliance improvements. All output escaping and file operations updated to WordPress best practices.
 
 = 1.0.0 =
 Welcome to Trustie! Reviews, testimonials, and Google Business reviews for WordPress — free, self-hosted, and yours.

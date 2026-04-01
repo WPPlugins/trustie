@@ -1,0 +1,9 @@
+.git
+.github
+.gitignore
+.distignore
+assets-wporg
+node_modules
+composer.json
+composer.lock
+README.md

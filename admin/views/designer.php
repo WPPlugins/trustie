@@ -47,7 +47,7 @@ $settings  = $brand_hub->get_settings();
 	<div class="tracksies-designer-layout tracksies-designer-two-column">
 		<!-- Settings Panel (Left) -->
 		<div class="tracksies-designer-settings">
-			<form id="tracksies-designer-form" class="tracksies-form">
+			<form id="tracksies-designer-form" class="tracksies-form" novalidate>
 				<?php wp_nonce_field( 'trustie_designer', 'trustie_designer_nonce' ); ?>
 
 				<!-- Tab Navigation -->

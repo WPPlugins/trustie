@@ -172,9 +172,21 @@ class Trustie_Widget {
 		$all_reviews   = $this->balance_reviews( $all_reviews );
 		$source_counts = $this->count_sources( $all_reviews );
 
-		$avg_rating   = $total_count > 0 ? round( $total_rating / $total_count, 1 ) : 0;
-		$has_tabs     = count( $source_counts ) > 1;
-		$review_count = $total_count;
+		// IMPORTANT: get_accurate_counts() is the SINGLE SOURCE OF TRUTH for review counts.
+		// The collect_*() methods above only fetch 10 reviews per source for DISPLAY.
+		// Never use $total_count or $total_rating from collect methods for the aggregate —
+		// those are capped at 10 per source. Always use get_accurate_counts() for totals.
+		$accurate_counts = $this->get_accurate_counts( $widget_sources, $settings );
+		$review_count    = $accurate_counts['total'];
+		$avg_rating      = $accurate_counts['avg_rating'];
+
+		// Use accurate source counts for the breakdown display (not the balanced 10).
+		$accurate_source_counts = $accurate_counts['source_counts'] ?? array();
+		if ( ! empty( $accurate_source_counts ) ) {
+			$source_counts = $accurate_source_counts;
+		}
+
+		$has_tabs = count( $source_counts ) > 1;
 
 		// Widget position.
 		$position_class = $this->get_position_class( $settings );
@@ -503,6 +515,90 @@ class Trustie_Widget {
 		}
 
 		return $balanced;
+	}
+
+	/**
+	 * Get accurate total counts across all enabled sources.
+	 *
+	 * The collect methods only fetch 10 per source for display. This method
+	 * queries the actual totals for the aggregate count and average rating.
+	 *
+	 * @param array $widget_sources Enabled source types.
+	 * @param array $settings       Widget settings.
+	 * @return array { total: int, avg_rating: float }
+	 */
+	private function get_accurate_counts( $widget_sources, $settings ) {
+		global $wpdb;
+
+		$total          = 0;
+		$rating_sum     = 0;
+		$per_source     = array();
+		$has_woo        = class_exists( 'WooCommerce' );
+
+		// Product reviews.
+		if ( $has_woo && in_array( 'product', $widget_sources, true ) ) {
+			$row = $wpdb->get_row(
+				"SELECT COUNT(*) AS cnt, COALESCE(SUM(cm.meta_value), 0) AS rating_sum
+				FROM {$wpdb->comments} c
+				INNER JOIN {$wpdb->commentmeta} cm ON c.comment_ID = cm.comment_id AND cm.meta_key = 'rating'
+				WHERE c.comment_type = 'review' AND c.comment_approved = '1'"
+			);
+			if ( $row ) {
+				$cnt = (int) $row->cnt;
+				$total      += $cnt;
+				$rating_sum += (float) $row->rating_sum;
+				$per_source['product'] = $cnt;
+			}
+		}
+
+		// Site reviews.
+		if ( class_exists( 'Trustie_Pro_Reviews' ) && in_array( 'site', $widget_sources, true ) ) {
+			$table = $wpdb->prefix . 'tracksies_reviews';
+			$row = $wpdb->get_row(
+				"SELECT COUNT(*) AS cnt, COALESCE(SUM(rating), 0) AS rating_sum
+				FROM {$table} WHERE review_type = 'site' AND status = 'approved'"
+			);
+			if ( $row ) {
+				$cnt = (int) $row->cnt;
+				$total      += $cnt;
+				$rating_sum += (float) $row->rating_sum;
+				$per_source['site'] = $cnt;
+			}
+		}
+
+		// Google reviews.
+		if ( class_exists( 'Trustie_Google' ) && $this->is_feature_enabled( 'google_reviews' ) && in_array( 'google', $widget_sources, true ) ) {
+			$google_data = Trustie_Google::get_instance()->get_reviews();
+			if ( ! is_wp_error( $google_data ) && is_array( $google_data ) && ! empty( $google_data['reviews'] ) ) {
+				$cnt = 0;
+				foreach ( $google_data['reviews'] as $review ) {
+					$total++;
+					$cnt++;
+					$rating_sum += (int) ( $review['rating'] ?? 5 );
+				}
+				$per_source['google'] = $cnt;
+			}
+		}
+
+		// Testimonials.
+		if ( class_exists( 'Trustie_Testimonials' ) && $this->is_feature_enabled( 'testimonials' ) && in_array( 'testimonial', $widget_sources, true ) ) {
+			$testimonials = Trustie_Testimonials::get_instance()->get_testimonials( array( 'limit' => 1000 ) );
+			if ( ! empty( $testimonials ) ) {
+				$cnt = 0;
+				foreach ( $testimonials as $t ) {
+					$total++;
+					$cnt++;
+					$rating_sum += (int) ( $t['rating'] ?? 5 );
+				}
+				$per_source['testimonial'] = $cnt;
+			}
+		}
+
+		return array(
+			'total'        => $total,
+			'avg_rating'   => $total > 0 ? round( $rating_sum / $total, 1 ) : 0,
+			'source_counts' => $per_source,
+		);
 	}
 
 	/**
