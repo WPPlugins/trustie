@@ -130,6 +130,9 @@ class Trustie_Display {
 		// Style the single product rating and review form.
 		add_action( 'wp_head', array( $this, 'output_custom_css' ) );
 
+		// Prevent duplicate reviews (one review per email per product).
+		add_filter( 'preprocess_comment', array( $this, 'check_duplicate_review' ) );
+
 		// Add schema markup for reviews.
 		add_action( 'wp_footer', array( $this, 'output_review_schema' ) );
 
@@ -1661,27 +1664,16 @@ class Trustie_Display {
 				<input type="hidden" name="comment_post_ID" value="<?php echo esc_attr( $product->get_id() ); ?>">
 				<input type="hidden" name="comment_parent" value="0">
 
-				<?php if ( ! is_user_logged_in() ) : ?>
-					<div class="trustie-review-form__field">
-						<label for="trustie-review-author"><?php esc_html_e( 'Name', 'trustie' ); ?> <span class="required">*</span></label>
-						<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( $commenter['comment_author'] ); ?>" required>
+				<div class="trustie-review-form__field">
+						<label for="trustie-review-author"><?php esc_html_e( 'Display Name', 'trustie' ); ?> <span class="required">*</span></label>
+						<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( $commenter['comment_author'] ); ?>" required placeholder="<?php esc_attr_e( 'How your name will appear on your review', 'trustie' ); ?>">
 					</div>
 
+				<?php if ( ! is_user_logged_in() ) : ?>
 					<div class="trustie-review-form__field">
 						<label for="trustie-review-email"><?php esc_html_e( 'Email', 'trustie' ); ?> <span class="required">*</span></label>
 						<input type="email" id="trustie-review-email" name="email" value="<?php echo esc_attr( $commenter['comment_author_email'] ); ?>" required>
 					</div>
-				<?php else : ?>
-					<p class="trustie-review-form__logged-in">
-						<?php
-						printf(
-							/* translators: %1$s: user display name, %2$s: logout URL */
-							esc_html__( 'Logged in as %1$s. %2$s', 'trustie' ),
-							'<strong>' . esc_html( $user->display_name ) . '</strong>',
-							'<a href="' . esc_url( wp_logout_url( get_permalink() ) ) . '">' . esc_html__( 'Log out?', 'trustie' ) . '</a>'
-						);
-						?>
-					</p>
 				<?php endif; ?>
 
 				<div class="trustie-review-form__field trustie-review-form__rating">
@@ -1710,6 +1702,57 @@ class Trustie_Display {
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Prevent duplicate product reviews.
+	 *
+	 * Checks if the customer (by email for guests, or user email for logged-in users)
+	 * has already reviewed this product. Fires via preprocess_comment before WP inserts.
+	 *
+	 * @param array $commentdata Comment data.
+	 * @return array Unmodified comment data if no duplicate.
+	 */
+	public function check_duplicate_review( $commentdata ) {
+		if ( empty( $commentdata['comment_type'] ) || 'review' !== $commentdata['comment_type'] ) {
+			return $commentdata;
+		}
+
+		$product_id = absint( $commentdata['comment_post_ID'] ?? 0 );
+		if ( ! $product_id ) {
+			return $commentdata;
+		}
+
+		// Determine email: logged-in user's account email, or guest's submitted email.
+		$email = '';
+		if ( is_user_logged_in() ) {
+			$user  = wp_get_current_user();
+			$email = $user->user_email;
+		} elseif ( ! empty( $commentdata['comment_author_email'] ) ) {
+			$email = $commentdata['comment_author_email'];
+		}
+
+		if ( empty( $email ) ) {
+			return $commentdata;
+		}
+
+		$existing = get_comments( array(
+			'type'         => 'review',
+			'author_email' => $email,
+			'post_id'      => $product_id,
+			'count'        => true,
+			'status'       => 'all',
+		) );
+
+		if ( $existing > 0 ) {
+			wp_die(
+				esc_html__( 'You have already reviewed this product. Each customer can leave one review per product.', 'trustie' ),
+				esc_html__( 'Duplicate Review', 'trustie' ),
+				array( 'back_link' => true, 'response' => 403 )
+			);
+		}
+
+		return $commentdata;
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: reviews, testimonials, woocommerce reviews, google reviews, star ratings
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,10 @@ We've built Trustie with accessibility as a priority — keyboard navigation, vi
 9. Product page star rating display on a WooCommerce product
 
 == Changelog ==
+
+= 1.1.6 =
+* Privacy: reviewers can now choose their display name instead of using their WordPress account name
+* Display Name field shown for both logged-in and guest reviewers
 
 = 1.1.0 =
 * Initial public release
