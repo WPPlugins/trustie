@@ -117,8 +117,8 @@ class Tracksies_Brand_Hub {
 			'footer_bg'       => '#F1F2F2',
 			'footer_text'     => '#332927',
 			// Widget (floating review widget).
-			'widget_header_bg'   => '#F4AF30', // Trustie gold.
-			'widget_header_text' => '#332927',
+			'widget_header_bg'   => '#332927', // Dark charcoal (text colour) — distinct from star gold.
+			'widget_header_text' => '#ffffff',
 			// Table styles.
 			'table_border'    => '#e0e0e0',
 			'table_header_bg' => '#f8f9fa',
