@@ -4,7 +4,7 @@ Tags: reviews, testimonials, woocommerce reviews, google reviews, star ratings
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -167,8 +167,8 @@ We've built Trustie with accessibility as a priority — keyboard navigation, vi
 
 == Changelog ==
 
-= 1.0.0 =
-* Initial release
+= 1.1.0 =
+* Initial public release
 * Google Reviews with JSON-LD schema markup for rich results
 * Testimonials with customisable submission form and auto-approval
 * WooCommerce product reviews with star summaries and rating breakdowns
@@ -185,7 +185,7 @@ We've built Trustie with accessibility as a priority — keyboard navigation, vi
 
 == Upgrade Notice ==
 
-= 1.0.0 =
+= 1.1.0 =
 Welcome to Trustie! Reviews, testimonials, and Google Business reviews for WordPress — free, self-hosted, and yours.
 
 == Privacy ==
