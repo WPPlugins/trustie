@@ -1,0 +1,847 @@
+/**
+ * Tracksies HQ - Shared Components
+ * Cards, badges, toggles, buttons, modals, tabs, and other UI components.
+ *
+ * @package Tracksies
+ * @since 2.0.0
+ */
+
+/* ============================================================================
+   Cards
+   ============================================================================ */
+
+.tracksies-card {
+	background: #fff;
+	border: 1px solid var(--tracksies-border);
+	border-radius: var(--tracksies-radius);
+	padding: var(--tracksies-space-lg);
+	margin-bottom: var(--tracksies-space-lg);
+}
+
+.tracksies-card h2 {
+	margin: 0 0 8px;
+	padding: 0;
+	font-size: var(--tracksies-font-size-lg);
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.tracksies-card h2 i {
+	color: var(--tracksies-primary);
+}
+
+.tracksies-card > .description {
+	margin: 0 0 var(--tracksies-space-lg);
+	color: var(--tracksies-text-light);
+}
+
+.tracksies-card-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+.tracksies-card-header h2 {
+	margin-bottom: 0;
+}
+
+.tracksies-card-header-inline {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 10px;
+}
+
+.tracksies-card-header-inline h3 {
+	margin: 0 !important;
+}
+
+/* ============================================================================
+   Tabs
+   ============================================================================ */
+
+.tracksies-tabs {
+	margin-bottom: var(--tracksies-space-lg);
+	border-bottom: 1px solid var(--tracksies-border-light);
+}
+
+.tracksies-tabs .nav-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 15px;
+}
+
+.tracksies-tabs .nav-tab i {
+	font-size: var(--tracksies-font-size-md);
+}
+
+.tracksies-tabs .nav-tab-active {
+	background: #fff;
+	border-bottom-color: #fff;
+}
+
+.tracksies-tab-content {
+	display: none;
+}
+
+.tracksies-tab-content.active {
+	display: block;
+}
+
+/* Sub-tab Navigation (Pill Style) */
+.tracksies-subtab-nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0;
+	margin-bottom: 25px;
+	background: var(--tracksies-surface);
+	border: 1px solid var(--tracksies-border-light);
+	border-radius: var(--tracksies-radius-lg);
+	padding: 4px;
+}
+
+.tracksies-subtab-nav a.tracksies-subtab,
+a.tracksies-subtab {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 20px;
+	background: transparent;
+	border: none;
+	border-radius: var(--tracksies-radius-md);
+	color: var(--tracksies-text-light);
+	text-decoration: none;
+	font-size: var(--tracksies-font-size);
+	font-weight: 500;
+	transition: all 0.2s ease;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.tracksies-subtab-nav a.tracksies-subtab:hover,
+a.tracksies-subtab:hover {
+	background: rgba(0, 0, 0, 0.05);
+	color: var(--tracksies-primary);
+	text-decoration: none;
+}
+
+.tracksies-subtab-nav a.tracksies-subtab:focus,
+a.tracksies-subtab:focus {
+	outline: none;
+	box-shadow: 0 0 0 2px rgba(231, 114, 47, 0.3);
+	text-decoration: none;
+}
+
+.tracksies-subtab-nav a.tracksies-subtab.active,
+a.tracksies-subtab.active {
+	background: #fff;
+	color: var(--tracksies-primary);
+	box-shadow: var(--tracksies-shadow-sm);
+	text-decoration: none;
+}
+
+.tracksies-subtab i,
+a.tracksies-subtab i {
+	font-size: var(--tracksies-font-size-md);
+	opacity: 0.7;
+}
+
+.tracksies-subtab.active i,
+a.tracksies-subtab.active i {
+	opacity: 1;
+}
+
+.tracksies-subtab-content {
+	display: none;
+}
+
+.tracksies-subtab-content.active {
+	display: block;
+}
+
+/* Modal Tabs */
+.tracksies-tabs-nav {
+	display: flex;
+	gap: 5px;
+	margin-bottom: var(--tracksies-space-lg);
+	border-bottom: 1px solid var(--tracksies-border);
+	padding-bottom: 10px;
+}
+
+.tracksies-tab-btn {
+	background: none;
+	border: none;
+	padding: 8px 16px;
+	cursor: pointer;
+	color: var(--tracksies-text-light);
+	font-size: var(--tracksies-font-size-md);
+	border-radius: var(--tracksies-radius);
+	transition: all 0.2s;
+}
+
+.tracksies-tab-btn:hover {
+	background: var(--tracksies-surface);
+	color: var(--tracksies-text);
+}
+
+.tracksies-tab-btn.active {
+	background: var(--tracksies-primary);
+	color: #fff;
+}
+
+/* ============================================================================
+   Toggle Switch (Standardized 50x26px)
+   ============================================================================ */
+
+.tracksies-toggle {
+	position: relative;
+	display: inline-block;
+	width: var(--tracksies-toggle-width);
+	height: var(--tracksies-toggle-height);
+	flex-shrink: 0;
+	vertical-align: middle;
+}
+
+.tracksies-toggle input {
+	opacity: 0;
+	width: 0;
+	height: 0;
+}
+
+.tracksies-toggle-slider,
+.tracksies-toggle .toggle-slider {
+	position: absolute;
+	cursor: pointer;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background-color: var(--tracksies-border-light);
+	transition: 0.2s;
+	border-radius: var(--tracksies-toggle-height);
+}
+
+.tracksies-toggle-slider:before,
+.tracksies-toggle .toggle-slider:before {
+	position: absolute;
+	content: "";
+	height: var(--tracksies-toggle-knob);
+	width: var(--tracksies-toggle-knob);
+	left: 3px;
+	bottom: 3px;
+	background-color: white;
+	transition: 0.2s;
+	border-radius: var(--tracksies-radius-round);
+}
+
+.tracksies-toggle input:checked + .tracksies-toggle-slider,
+.tracksies-toggle input:checked + .toggle-slider {
+	background-color: var(--tracksies-primary);
+}
+
+.tracksies-toggle input:checked + .tracksies-toggle-slider:before,
+.tracksies-toggle input:checked + .toggle-slider:before {
+	transform: translateX(24px);
+}
+
+.tracksies-toggle input:disabled + .tracksies-toggle-slider,
+.tracksies-toggle input:disabled + .toggle-slider {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.tracksies-toggle-label,
+.toggle-label {
+	margin-left: 10px;
+	vertical-align: middle;
+}
+
+/* ============================================================================
+   Badges (Unified Pattern)
+   ============================================================================ */
+
+.tracksies-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 10px;
+	border-radius: var(--tracksies-radius-pill);
+	font-size: var(--tracksies-font-size-sm);
+	font-weight: 500;
+}
+
+.tracksies-badge i {
+	font-size: 10px;
+}
+
+/* Status Badges */
+.tracksies-badge-success {
+	background: var(--tracksies-success-tint, #e8f5e9);
+	color: var(--tracksies-success);
+}
+
+.tracksies-badge-warning {
+	background: var(--tracksies-warning-tint, #fff8e1);
+	color: var(--tracksies-warning);
+}
+
+.tracksies-badge-error {
+	background: var(--tracksies-error-tint, #ffebee);
+	color: var(--tracksies-error);
+}
+
+.tracksies-badge-info {
+	background: var(--tracksies-info-tint, #e3f2fd);
+	color: var(--tracksies-info);
+}
+
+.tracksies-badge-muted {
+	background: var(--tracksies-surface);
+	color: var(--tracksies-text-light);
+}
+
+.tracksies-badge-primary {
+	background: color-mix(in srgb, var(--tracksies-primary) 12%, white);
+	color: var(--tracksies-primary);
+}
+
+/* Customer Status Badges — each channel uses a plugin brand colour */
+.tracksies-badge-commitment {
+	background: color-mix(in srgb, #E7722F 12%, white); /* Hot Cinnamon */
+	color: #E7722F;
+}
+
+.tracksies-badge-tenure {
+	background: color-mix(in srgb, #3E7CB1 12%, white); /* Woo Blue */
+	color: #3E7CB1;
+}
+
+.tracksies-badge-value {
+	background: color-mix(in srgb, #BB528A 12%, white); /* Squizzie Purple */
+	color: #BB528A;
+}
+
+.tracksies-badge-price_sensitivity {
+	background: color-mix(in srgb, #2AA9A9 12%, white); /* Linksie Teal */
+	color: #2AA9A9;
+}
+
+.tracksies-badge-engagement {
+	background: color-mix(in srgb, #F4AF30 12%, white); /* Trustie Gold */
+	color: #F4AF30;
+}
+
+/* Plugin Badges */
+.tracksies-plugin-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 10px;
+	border-radius: var(--tracksies-radius-pill);
+	font-size: var(--tracksies-font-size-xs);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.tracksies-plugin-badge i {
+	font-size: 10px;
+}
+
+.tracksies-badge-woo {
+	background: #3E7CB1; /* Woo Blue */
+	color: #ffffff;
+}
+
+.tracksies-badge-trustie {
+	background: #F4AF30; /* Trustie Gold */
+	color: #332927;
+}
+
+.tracksies-badge-pipeline,
+.tracksies-badge-pipesie {
+	background: #7EB77F; /* Pipesie Green */
+	color: #ffffff;
+}
+
+.tracksies-badge-squizzie {
+	background: #BB528A; /* Squizzie Purple */
+	color: #ffffff;
+}
+
+.tracksies-badge-shared {
+	background: var(--tracksies-secondary);
+	color: #ffffff;
+}
+
+/* ============================================================================
+   Notices
+   ============================================================================ */
+
+.tracksies-notice {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 15px;
+	background: var(--tracksies-info-tint, #e3f2fd);
+	border: 1px solid var(--tracksies-border-light);
+	border-radius: var(--tracksies-radius);
+	color: var(--tracksies-text);
+	margin-bottom: var(--tracksies-space-lg);
+}
+
+.tracksies-notice i {
+	color: var(--tracksies-info);
+}
+
+.tracksies-notice p {
+	margin: 0;
+}
+
+.tracksies-notice .button {
+	margin-left: 10px;
+}
+
+.tracksies-notice-info {
+	background: var(--tracksies-info-tint, #e3f2fd);
+	border-left: 4px solid var(--tracksies-info);
+}
+
+.tracksies-notice-warning {
+	background: var(--tracksies-warning-tint, #fff8e1);
+	border-left: 4px solid var(--tracksies-warning);
+}
+
+.tracksies-notice-error {
+	background: var(--tracksies-error-tint, #ffebee);
+	border-left: 4px solid var(--tracksies-error);
+}
+
+.tracksies-notice-success {
+	background: var(--tracksies-success-tint, #e8f5e9);
+	border-left: 4px solid var(--tracksies-success);
+}
+
+/* ============================================================================
+   Help Boxes
+   ============================================================================ */
+
+.tracksies-help-box {
+	display: flex;
+	gap: 15px;
+	background: var(--tracksies-info-tint, #e3f2fd);
+	border: 1px solid var(--tracksies-border-light);
+	border-left: 4px solid var(--tracksies-info);
+	border-radius: var(--tracksies-radius);
+	padding: 16px 20px;
+	margin-bottom: var(--tracksies-space-lg);
+}
+
+.tracksies-help-icon {
+	flex-shrink: 0;
+	color: var(--tracksies-info);
+	font-size: 20px;
+	margin-top: 2px;
+}
+
+.tracksies-help-content {
+	flex: 1;
+	min-width: 0;
+}
+
+.tracksies-help-content h4 {
+	margin: 0 0 8px;
+	font-size: var(--tracksies-font-size-md);
+	font-weight: 600;
+	color: var(--tracksies-text);
+}
+
+.tracksies-help-content > p {
+	margin: 0 0 10px;
+	color: var(--tracksies-text-light);
+	font-size: var(--tracksies-font-size);
+	line-height: 1.5;
+}
+
+.tracksies-help-content details {
+	margin-top: 10px;
+}
+
+.tracksies-help-content summary {
+	cursor: pointer;
+	color: var(--tracksies-primary);
+	font-size: var(--tracksies-font-size);
+	font-weight: 500;
+}
+
+.tracksies-help-content summary:hover {
+	text-decoration: underline;
+}
+
+.tracksies-help-content details[open] summary {
+	margin-bottom: 10px;
+}
+
+.tracksies-help-content ul {
+	margin: 0;
+	padding-left: 20px;
+}
+
+.tracksies-help-content li {
+	margin-bottom: 6px;
+	font-size: var(--tracksies-font-size);
+	color: var(--tracksies-text-light);
+}
+
+.tracksies-help-content li strong {
+	color: var(--tracksies-text);
+}
+
+.tracksies-help-tip {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin-top: 12px;
+	padding: 10px 12px;
+	background: rgba(255, 255, 255, 0.7);
+	border-radius: var(--tracksies-radius);
+	font-size: var(--tracksies-font-size-sm);
+	color: var(--tracksies-text-light);
+}
+
+.tracksies-help-tip i {
+	color: var(--tracksies-warning);
+	margin-top: 1px;
+}
+
+/* Help Box Variants */
+.tracksies-help-box.tracksies-help-warning {
+	background: var(--tracksies-warning-tint, #fff8e1);
+	border-color: var(--tracksies-warning);
+	border-left-color: var(--tracksies-warning);
+}
+
+.tracksies-help-box.tracksies-help-warning .tracksies-help-icon {
+	color: var(--tracksies-warning);
+}
+
+.tracksies-help-box.tracksies-help-success {
+	background: var(--tracksies-success-tint, #e8f5e9);
+	border-color: var(--tracksies-success);
+	border-left-color: var(--tracksies-success);
+}
+
+.tracksies-help-box.tracksies-help-success .tracksies-help-icon {
+	color: var(--tracksies-success);
+}
+
+/* ============================================================================
+   Modal
+   ============================================================================ */
+
+.tracksies-modal {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: var(--tracksies-z-modal);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.tracksies-modal-overlay {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(0, 0, 0, 0.5);
+}
+
+.tracksies-modal-content {
+	position: relative;
+	background: #fff;
+	border-radius: var(--tracksies-radius-lg);
+	width: 100%;
+	max-width: 500px;
+	max-height: 90vh;
+	overflow: hidden;
+	box-shadow: var(--tracksies-shadow-modal);
+}
+
+.tracksies-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 15px 20px;
+	border-bottom: 1px solid var(--tracksies-border);
+}
+
+.tracksies-modal-header h2 {
+	margin: 0;
+	font-size: var(--tracksies-font-size-lg);
+	font-weight: 600;
+}
+
+.tracksies-modal-close {
+	background: none;
+	border: none;
+	padding: 5px;
+	cursor: pointer;
+	color: var(--tracksies-text-light);
+	font-size: 18px;
+}
+
+.tracksies-modal-close:hover {
+	color: var(--tracksies-text);
+}
+
+.tracksies-modal-body {
+	padding: var(--tracksies-space-lg);
+	overflow-y: auto;
+	max-height: calc(90vh - 130px); /* Account for header + footer */
+}
+
+.tracksies-modal-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+	padding: 15px 20px;
+	border-top: 1px solid var(--tracksies-border);
+	background: var(--tracksies-surface);
+}
+
+/* ============================================================================
+   Empty States
+   ============================================================================ */
+
+.tracksies-empty-state {
+	text-align: center;
+	padding: 60px 20px;
+	background: #fff;
+	border: 1px solid var(--tracksies-border);
+	border-radius: var(--tracksies-radius);
+}
+
+.tracksies-empty-icon {
+	font-size: 48px;
+	color: var(--tracksies-text-light);
+	margin-bottom: var(--tracksies-space-lg);
+}
+
+.tracksies-empty-state h2 {
+	margin: 0 0 10px;
+	font-weight: 600;
+}
+
+.tracksies-empty-state p {
+	color: var(--tracksies-text-light);
+	margin: 0 0 var(--tracksies-space-lg);
+}
+
+.tracksies-empty-state i {
+	opacity: 0.5;
+	margin-bottom: 15px;
+}
+
+.tracksies-empty-inline {
+	padding: var(--tracksies-space-lg);
+	text-align: center;
+	color: var(--tracksies-text-light);
+}
+
+/* ============================================================================
+   Tables
+   ============================================================================ */
+
+.tracksies-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.tracksies-table th,
+.tracksies-table td {
+	padding: 12px 15px;
+	text-align: left;
+	border-bottom: 1px solid var(--tracksies-border);
+}
+
+.tracksies-table th {
+	background: var(--tracksies-surface);
+	font-weight: 600;
+	font-size: var(--tracksies-font-size-sm);
+	text-transform: uppercase;
+	color: var(--tracksies-text-light);
+}
+
+/* ============================================================================
+   Buttons
+   ============================================================================ */
+
+.tracksies-btn-danger {
+	color: var(--tracksies-error) !important;
+	border-color: var(--tracksies-error) !important;
+}
+
+.tracksies-btn-danger:hover {
+	background: var(--tracksies-error) !important;
+	color: #fff !important;
+}
+
+.tracksies-actions {
+	display: flex;
+	gap: 10px;
+}
+
+.tracksies-actions .button-link {
+	padding: 5px;
+	color: var(--tracksies-text-light);
+	cursor: pointer;
+}
+
+.tracksies-actions .button-link:hover {
+	color: var(--tracksies-primary);
+}
+
+/* ============================================================================
+   Quick Actions (Cards)
+   ============================================================================ */
+
+.tracksies-quick-actions .button {
+	justify-content: flex-start;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+/* ============================================================================
+   Settings Sections
+   ============================================================================ */
+
+.tracksies-settings-section {
+	background: #fff;
+	border: 1px solid var(--tracksies-border);
+	border-radius: var(--tracksies-radius-lg);
+	padding: 20px 24px;
+	margin-bottom: var(--tracksies-space-lg);
+}
+
+.tracksies-settings-section h2 {
+	margin: 0 0 5px;
+	font-size: var(--tracksies-font-size-lg);
+	font-weight: 600;
+	color: var(--tracksies-text);
+}
+
+.tracksies-settings-section > .description {
+	margin: 0 0 var(--tracksies-space-lg);
+	color: var(--tracksies-text-light);
+}
+
+.tracksies-settings-section .form-table {
+	margin: 0;
+}
+
+.tracksies-settings-section .form-table th {
+	padding: 15px 10px 15px 0;
+	width: 200px;
+}
+
+.tracksies-settings-section .form-table td {
+	padding: 15px 0;
+}
+
+.tracksies-settings-section .form-table tr {
+	border-bottom: 1px solid var(--tracksies-border-light);
+}
+
+.tracksies-settings-section .form-table tr:last-child {
+	border-bottom: none;
+}
+
+.tracksies-settings-section fieldset label {
+	display: block;
+	margin-bottom: 8px;
+}
+
+.tracksies-settings-section fieldset label:last-child {
+	margin-bottom: 0;
+}
+
+/* ============================================================================
+   Feature Toggles
+   ============================================================================ */
+
+.tracksies-features-settings {
+	max-width: 800px;
+}
+
+.tracksies-feature-group {
+	background: #fff;
+	border: 1px solid var(--tracksies-border);
+	border-radius: var(--tracksies-radius);
+	margin-bottom: 15px;
+	overflow: hidden;
+}
+
+.tracksies-feature-toggle {
+	display: flex;
+	align-items: flex-start;
+	gap: 15px;
+	padding: 15px 20px;
+}
+
+.tracksies-feature-parent {
+	background: var(--tracksies-surface);
+}
+
+.tracksies-feature-children {
+	border-top: 1px solid var(--tracksies-border);
+}
+
+.tracksies-feature-child {
+	padding-left: 40px;
+	border-top: 1px solid var(--tracksies-border);
+}
+
+.tracksies-feature-child:first-child {
+	border-top: none;
+}
+
+.tracksies-feature-info {
+	flex: 1;
+}
+
+.tracksies-feature-info strong {
+	display: block;
+	margin-bottom: 4px;
+}
+
+.tracksies-feature-info p {
+	margin: 0;
+	color: var(--tracksies-text-light);
+	font-size: var(--tracksies-font-size);
+}
+
+/* ============================================================================
+   Spinner Animation
+   ============================================================================ */
+
+@keyframes tracksies-spin {
+	to { transform: rotate(360deg); }
+}
+
+.tracksies-loading::after {
+	content: '';
+	width: 20px;
+	height: 20px;
+	border: 2px solid var(--tracksies-border);
+	border-top-color: var(--tracksies-primary);
+	border-radius: var(--tracksies-radius-round);
+	animation: tracksies-spin 0.8s linear infinite;
+}

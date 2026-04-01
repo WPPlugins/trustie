@@ -1,0 +1,1917 @@
+<?php
+/**
+ * Feature toggle system.
+ *
+ * Molecular control - features are OFF unless explicitly enabled.
+ * Parent toggles control child features.
+ *
+ * @package Tracksies
+ * @since 1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// Version-aware guard - prevent duplicate loading.
+if ( defined( 'TRACKSIES_FEATURES_VERSION' ) ) {
+	return;
+}
+define( 'TRACKSIES_FEATURES_VERSION', '1.3.4' );
+define( 'TRACKSIES_FEATURES_LOADED', true ); // Backward compat.
+
+// Always define the helper functions (even if class already exists from another plugin).
+if ( ! function_exists( 'tracksies_feature_enabled' ) ) {
+	/**
+	 * Global helper function to check if a feature is enabled.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key in dot notation.
+	 * @return bool True if feature is enabled.
+	 */
+	function tracksies_feature_enabled( $feature ) {
+		return Tracksies_Features::get_instance()->is_enabled( $feature );
+	}
+}
+
+if ( ! function_exists( 'tracksies_features' ) ) {
+	/**
+	 * Get the Tracksies Features instance.
+	 *
+	 * @since 1.0.0
+	 * @return Tracksies_Features
+	 */
+	function tracksies_features() {
+		return Tracksies_Features::get_instance();
+	}
+}
+
+/**
+ * Capability registry - simple "this plugin provides X" declarations.
+ * More efficient than checking for specific plugin constants everywhere.
+ *
+ * Capabilities:
+ * - 'rating'    : Star rating display (Trustie, WooCommerce)
+ * - 'widget'    : Floating review widget (Trustie)
+ * - 'documents' : PDF generation (Woo, Squizzie, Pipesie)
+ * - 'customers' : Customer profiles (Woo)
+ * - 'emails'    : Email system (Woo)
+ */
+global $tracksies_capabilities;
+if ( ! isset( $tracksies_capabilities ) ) {
+	$tracksies_capabilities = array();
+}
+
+if ( ! function_exists( 'tracksies_register_capability' ) ) {
+	/**
+	 * Register a capability that this plugin provides.
+	 *
+	 * @since 1.3.8
+	 * @param string $capability Capability name (e.g., 'rating', 'widget', 'documents').
+	 */
+	function tracksies_register_capability( $capability ) {
+		global $tracksies_capabilities;
+		$tracksies_capabilities[ $capability ] = true;
+	}
+}
+
+if ( ! function_exists( 'tracksies_has_capability' ) ) {
+	/**
+	 * Check if any loaded plugin provides a capability.
+	 *
+	 * @since 1.3.8
+	 * @param string $capability Capability name.
+	 * @return bool True if capability is registered.
+	 */
+	function tracksies_has_capability( $capability ) {
+		global $tracksies_capabilities;
+		return ! empty( $tracksies_capabilities[ $capability ] );
+	}
+}
+
+// Only define class if not already provided by another plugin.
+if ( class_exists( 'Tracksies_Features', false ) ) {
+	return;
+}
+
+/**
+ * Tracksies Features class.
+ *
+ * Handles feature toggles with hierarchical parent/child relationships.
+ */
+class Tracksies_Features {
+
+	/**
+	 * Code version marker for debugging which file is loaded.
+	 * Update this when making changes to verify sync.
+	 */
+	const CODE_VERSION = '1.3.7';
+
+	/**
+	 * Singleton instance.
+	 *
+	 * @var Tracksies_Features
+	 */
+	private static $instance = null;
+
+	/**
+	 * Cached feature states.
+	 *
+	 * @var array|null
+	 */
+	private $features = null;
+
+	/**
+	 * Feature definitions with metadata.
+	 *
+	 * @var array
+	 */
+	private $feature_definitions = array();
+
+	/**
+	 * Get singleton instance.
+	 *
+	 * @return Tracksies_Features
+	 */
+	public static function get_instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor.
+	 */
+	private function __construct() {
+		// Define early features first (minimal, for feature_enabled checks before init).
+		$this->define_features_early();
+
+		// If init has already fired, define full features now.
+		// Otherwise, defer to init when translations are loaded.
+		if ( did_action( 'init' ) ) {
+			$this->define_features();
+		} else {
+			add_action( 'init', array( $this, 'define_features' ), 15 );
+		}
+
+		// Run one-time migration to fix children set to false by activator.
+		$this->maybe_migrate_children_defaults();
+
+		$this->register_hooks();
+	}
+
+	/**
+	 * Define features early (before translations) for feature_enabled checks.
+	 * Uses plain strings that will be replaced with translated versions on init.
+	 * Only includes features for installed plugins.
+	 */
+	private function define_features_early() {
+		// Only define keys and defaults for early checks - no translations yet.
+		// Features are conditionally included based on which plugins are installed.
+		// Start with empty array - features are plugin-specific.
+		$this->feature_definitions = array();
+
+		// Pipeline features - only if Tracksies Pipeline is installed (legacy).
+		if ( defined( 'TRACKSIES_PIPELINE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.pipeline' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				'pipeline.notifications' => array( 'parent' => 'modules.pipeline', 'default' => true ),
+				'pipeline.notifications.new_lead' => array( 'parent' => 'pipeline.notifications', 'default' => true ),
+				'pipeline.notifications.status_change' => array( 'parent' => 'pipeline.notifications', 'default' => false ),
+				'pipeline.followup' => array( 'parent' => 'modules.pipeline', 'default' => true ),
+				'pipeline.scoring' => array( 'parent' => 'modules.pipeline', 'default' => false ),
+				'pipeline.source_tracking' => array( 'parent' => 'modules.pipeline', 'default' => true ),
+				'pipeline.custom_fields' => array( 'parent' => 'modules.pipeline', 'default' => true ),
+			) );
+		}
+
+		// Pipesie features - only if Tracksies Pipesie is installed (new name).
+		if ( defined( 'TRACKSIES_PIPESIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.pipesie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				'pipesie.notifications' => array( 'parent' => 'modules.pipesie', 'default' => true ),
+				'pipesie.notifications.new_lead' => array( 'parent' => 'pipesie.notifications', 'default' => true ),
+				'pipesie.notifications.status_change' => array( 'parent' => 'pipesie.notifications', 'default' => false ),
+				'pipesie.followup' => array( 'parent' => 'modules.pipesie', 'default' => true ),
+				'pipesie.scoring' => array( 'parent' => 'modules.pipesie', 'default' => false ),
+				'pipesie.source_tracking' => array( 'parent' => 'modules.pipesie', 'default' => true ),
+				'pipesie.custom_fields' => array( 'parent' => 'modules.pipesie', 'default' => true ),
+			) );
+		}
+
+		// Perkie features - only if Tracksies Perkie is installed.
+		if ( defined( 'TRACKSIES_PERKIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.perkie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				'perkie.points' => array( 'parent' => 'modules.perkie', 'default' => true ),
+				'perkie.review_incentives' => array( 'parent' => 'modules.perkie', 'default' => true ),
+				'perkie.referrals' => array( 'parent' => 'modules.perkie', 'default' => false ),
+				'perkie.tiers' => array( 'parent' => 'modules.perkie', 'default' => false ),
+			) );
+		}
+
+		// Woo features - only if Tracksies HQ is installed.
+		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				// HQ Module and features (all under modules.hq).
+				'modules.hq' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				// Customer Intelligence.
+				'hq.tags' => array( 'parent' => 'modules.hq', 'default' => false ),
+				'hq.tags.commitment' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.tags.tenure' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.tags.value' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.tags.price_sensitivity' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.tags.engagement' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.tags.flags' => array( 'parent' => 'hq.tags', 'default' => true ),
+				'hq.interactions' => array( 'parent' => 'modules.hq', 'default' => false ),
+				'hq.aliases' => array( 'parent' => 'modules.hq', 'default' => false ),
+				'hq.audit_log' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.intel_panel' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.hide_woo_metaboxes' => array( 'parent' => 'modules.hq', 'default' => true ),
+				// Note: Full reports/analytics are Squizzie. Woo only has daily digest email.
+				// Order Processing.
+				'hq.order_statuses' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.tracking' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.tracking_auto_shipped' => array( 'parent' => 'hq.tracking', 'default' => true ),
+				'hq.packed_by' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.priority' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.order_sync' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.import' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.digital_auto_complete' => array( 'parent' => 'modules.hq', 'default' => false ),
+				// Emails.
+				'hq.emails' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.emails.store_alerts' => array( 'parent' => 'hq.emails', 'default' => true ),
+				'hq.emails.customer' => array( 'parent' => 'hq.emails', 'default' => true ),
+				'hq.emails.digest' => array( 'parent' => 'hq.emails', 'default' => false ),
+				'hq.status_emails' => array( 'parent' => 'hq.emails', 'default' => true ),
+				'hq.status_emails.packed' => array( 'parent' => 'hq.status_emails', 'default' => false ),
+				'hq.status_emails.shipped' => array( 'parent' => 'hq.status_emails', 'default' => true ),
+				'hq.status_emails.ready_pickup' => array( 'parent' => 'hq.status_emails', 'default' => true ),
+				'hq.status_alerts' => array( 'parent' => 'hq.emails', 'default' => true ),
+				'hq.seller_emails' => array( 'parent' => 'hq.emails', 'default' => true ),
+				'hq.review_requests' => array( 'parent' => 'hq.emails', 'default' => true ),
+				// PDF Documents.
+				'hq.pdf' => array( 'parent' => 'modules.hq', 'default' => false ),
+				'hq.pdf.invoices' => array( 'parent' => 'hq.pdf', 'default' => true ),
+				'hq.pdf.packing_slips' => array( 'parent' => 'hq.pdf', 'default' => true ),
+				'hq.pdf.reports' => array( 'parent' => 'hq.pdf', 'default' => false ),
+				// Form Capture.
+				'hq.form_capture' => array( 'parent' => 'modules.hq', 'default' => false ),
+				// Backend Processing (split packing, returns, priority rules).
+				'hq.packing_dashboard' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.split_packing' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.split_packing.multi_package' => array( 'parent' => 'hq.split_packing', 'default' => true ),
+				'hq.split_packing.partial_qty' => array( 'parent' => 'hq.split_packing', 'default' => true ),
+				'hq.split_packing.unavailable' => array( 'parent' => 'hq.split_packing', 'default' => true ),
+				'hq.split_packing.auto_refund' => array( 'parent' => 'hq.split_packing.unavailable', 'default' => true ),
+				'hq.returns' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.priority_rules' => array( 'parent' => 'modules.hq', 'default' => true ),
+				'hq.reports' => array( 'parent' => 'modules.hq', 'default' => false ),
+				// Integrations.
+				'integrations.wp_fusion' => array( 'parent' => null, 'default' => false ),
+				'integrations.review_import' => array( 'parent' => null, 'default' => true ),
+			) );
+		}
+
+		// Trustie features - only if Trustie Pro is installed.
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.trustie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				// Reviews parent toggle (requires WooCommerce).
+				'trustie.reviews' => array( 'parent' => 'modules.trustie', 'default' => true, 'requires' => 'woocommerce' ),
+				'trustie.custom_forms' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.ugc' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.site_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
+				'trustie.floating_widget' => array( 'parent' => 'modules.trustie', 'default' => true ),
+				'trustie.sequences' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.moderation' => array( 'parent' => 'modules.trustie', 'default' => true ),
+				'trustie.google_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
+				'trustie.import_wizard' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.helpful_voting' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.product_reviews' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.review_title' => array( 'parent' => 'trustie.reviews', 'default' => true ),
+				'trustie.qa' => array( 'parent' => 'trustie.reviews', 'default' => true, 'requires' => 'woocommerce' ),
+				'trustie.merchant_feed' => array( 'parent' => 'modules.trustie', 'default' => false, 'requires' => 'woocommerce' ),
+				// Testimonials parent toggle.
+				'trustie.testimonials' => array( 'parent' => 'modules.trustie', 'default' => true ),
+			) );
+		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
+			// Trustie Free features - basic features available without Pro.
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.trustie_free' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				'trustie_free.testimonials' => array( 'parent' => 'modules.trustie_free', 'default' => true ),
+				'trustie_free.reviews' => array( 'parent' => 'modules.trustie_free', 'default' => true, 'requires' => 'woocommerce' ),
+				'trustie_free.review_requests' => array( 'parent' => 'trustie_free.reviews', 'default' => true, 'requires' => 'woocommerce' ),
+				'trustie_free.google_reviews' => array( 'parent' => 'modules.trustie_free', 'default' => true ),
+				'trustie_free.floating_widget' => array( 'parent' => 'modules.trustie_free', 'default' => true ),
+				'trustie_free.moderation' => array( 'parent' => 'modules.trustie_free', 'default' => true ),
+			) );
+		}
+
+		// Packsie features - only if Tracksies Packsie is installed (separate plugin, requires Woo).
+		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.packsie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				// Staff Dashboard (unified) & Navigation.
+				'packsie.staff_dashboard' => array( 'parent' => 'modules.packsie', 'default' => true ),
+				'packsie.staff_nav' => array( 'parent' => 'modules.packsie', 'default' => true ),
+				// Packing Dashboard (admin backend).
+				'packsie.dashboard' => array( 'parent' => 'modules.packsie', 'default' => true ),
+				'packsie.sound_alerts' => array( 'parent' => 'packsie.dashboard', 'default' => true ),
+				'packsie.auto_refresh' => array( 'parent' => 'packsie.dashboard', 'default' => true ),
+				// Tab features (children of staff_dashboard).
+				'packsie.returns_tab' => array( 'parent' => 'packsie.staff_dashboard', 'default' => true ),
+				'packsie.customers_tab' => array( 'parent' => 'packsie.staff_dashboard', 'default' => true ),
+				// Staff Management.
+				'packsie.staff' => array( 'parent' => 'modules.packsie', 'default' => false ),
+			) );
+		}
+
+		// Squizzie features - only if Tracksies Squizzie is installed.
+		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.squizzie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
+				// Analytics.
+				'squizzie.dashboard' => array( 'parent' => 'modules.squizzie', 'default' => true ),
+				'squizzie.charts' => array( 'parent' => 'modules.squizzie', 'default' => true ),
+				'squizzie.clv' => array( 'parent' => 'modules.squizzie', 'default' => true ),
+				'squizzie.profit' => array( 'parent' => 'modules.squizzie', 'default' => true ),
+				// Reports.
+				'squizzie.reports' => array( 'parent' => 'modules.squizzie', 'default' => true ),
+				'squizzie.pdf' => array( 'parent' => 'squizzie.reports', 'default' => true ),
+				'squizzie.scheduler' => array( 'parent' => 'squizzie.reports', 'default' => true ),
+				'squizzie.templates' => array( 'parent' => 'squizzie.reports', 'default' => true ),
+				// Integrations.
+				'squizzie.google_analytics' => array( 'parent' => 'modules.squizzie', 'default' => false ),
+			) );
+		}
+	}
+
+	/**
+	 * Define all available features with translations.
+	 * Called on 'init' hook when translations are loaded.
+	 * Only includes features for installed plugins.
+	 *
+	 * @since 1.0.0
+	 */
+	public function define_features() {
+		// Start with empty array - features are plugin-specific.
+		$this->feature_definitions = array();
+
+		// Clear cached feature states so they're recalculated with new definitions.
+		// This is important because define_features() runs at init, after all plugins
+		// have loaded, so we need to include features from plugins that loaded after
+		// the initial define_features_early() call.
+		$this->features = null;
+
+		// =====================================================
+		// PIPELINE FEATURES - Only if Tracksies Pipeline is installed
+		// =====================================================
+		if ( defined( 'TRACKSIES_PIPELINE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.pipeline' => array(
+					'label'       => __( 'Tracksies Pipeline', 'trustie' ),
+					'description' => __( 'Lead management system with visual pipeline, notifications, and follow-up automation.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipeline.notifications' => array(
+					'label'       => __( 'Lead Notifications', 'trustie' ),
+					'description' => __( 'Get notified when new leads come in or lead status changes.', 'trustie' ),
+					'parent'      => 'modules.pipeline',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipeline.notifications.new_lead' => array(
+					'label'       => __( 'New Lead Email', 'trustie' ),
+					'description' => __( 'Send email notification when a new lead is captured.', 'trustie' ),
+					'parent'      => 'pipeline.notifications',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipeline.notifications.status_change' => array(
+					'label'       => __( 'Status Change Email', 'trustie' ),
+					'description' => __( 'Send email when lead moves to a different pipeline stage.', 'trustie' ),
+					'parent'      => 'pipeline.notifications',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'pipeline.followup' => array(
+					'label'       => __( 'Follow-up Reminders', 'trustie' ),
+					'description' => __( 'Schedule automatic follow-up reminders for leads that go cold.', 'trustie' ),
+					'parent'      => 'modules.pipeline',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipeline.scoring' => array(
+					'label'       => __( 'Lead Scoring', 'trustie' ),
+					'description' => __( 'Automatically score leads based on source, engagement, and custom criteria.', 'trustie' ),
+					'parent'      => 'modules.pipeline',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'pipeline.source_tracking' => array(
+					'label'       => __( 'Source Tracking', 'trustie' ),
+					'description' => __( 'Track where leads come from (form, page, referrer, UTM parameters).', 'trustie' ),
+					'parent'      => 'modules.pipeline',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipeline.custom_fields' => array(
+					'label'       => __( 'Custom Fields', 'trustie' ),
+					'description' => __( 'Add custom fields to capture additional lead information.', 'trustie' ),
+					'parent'      => 'modules.pipeline',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+			) );
+		}
+
+		// =====================================================
+		// PIPESIE FEATURES - Only if Tracksies Pipesie is installed
+		// =====================================================
+		if ( defined( 'TRACKSIES_PIPESIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.pipesie' => array(
+					'label'       => __( 'Pipesie', 'trustie' ),
+					'description' => __( 'Lead management and project pipeline for service businesses.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipesie.notifications' => array(
+					'label'       => __( 'Lead Notifications', 'trustie' ),
+					'description' => __( 'Get notified when new leads come in or lead status changes.', 'trustie' ),
+					'parent'      => 'modules.pipesie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipesie.notifications.new_lead' => array(
+					'label'       => __( 'New Lead Email', 'trustie' ),
+					'description' => __( 'Send email notification when a new lead is captured.', 'trustie' ),
+					'parent'      => 'pipesie.notifications',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipesie.notifications.status_change' => array(
+					'label'       => __( 'Status Change Email', 'trustie' ),
+					'description' => __( 'Send email when lead moves to a different pipeline stage.', 'trustie' ),
+					'parent'      => 'pipesie.notifications',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'pipesie.followup' => array(
+					'label'       => __( 'Follow-up Reminders', 'trustie' ),
+					'description' => __( 'Schedule automatic follow-up reminders for leads that go cold.', 'trustie' ),
+					'parent'      => 'modules.pipesie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipesie.scoring' => array(
+					'label'       => __( 'Lead Scoring', 'trustie' ),
+					'description' => __( 'Automatically score leads based on source, engagement, and custom criteria.', 'trustie' ),
+					'parent'      => 'modules.pipesie',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'pipesie.source_tracking' => array(
+					'label'       => __( 'Source Tracking', 'trustie' ),
+					'description' => __( 'Track where leads come from (form, page, referrer, UTM parameters).', 'trustie' ),
+					'parent'      => 'modules.pipesie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'pipesie.custom_fields' => array(
+					'label'       => __( 'Custom Fields', 'trustie' ),
+					'description' => __( 'Add custom fields to capture additional lead information.', 'trustie' ),
+					'parent'      => 'modules.pipesie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+			) );
+		}
+
+		// =====================================================
+		// PERKIE FEATURES - Only if Tracksies Perkie is installed
+		// =====================================================
+		if ( defined( 'TRACKSIES_PERKIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.perkie' => array(
+					'label'       => __( 'Perkie', 'trustie' ),
+					'description' => __( 'Customer rewards, loyalty points, and review incentives.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'perkie.points' => array(
+					'label'       => __( 'Loyalty Points', 'trustie' ),
+					'description' => __( 'Award points for purchases, reviews, and referrals.', 'trustie' ),
+					'parent'      => 'modules.perkie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'perkie.review_incentives' => array(
+					'label'       => __( 'Review Incentives', 'trustie' ),
+					'description' => __( 'Offer discounts or points for leaving product reviews.', 'trustie' ),
+					'parent'      => 'modules.perkie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'perkie.referrals' => array(
+					'label'       => __( 'Referral Program', 'trustie' ),
+					'description' => __( 'Reward customers for referring new buyers.', 'trustie' ),
+					'parent'      => 'modules.perkie',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'perkie.tiers' => array(
+					'label'       => __( 'VIP Tiers', 'trustie' ),
+					'description' => __( 'Create loyalty tiers with escalating rewards (Bronze, Silver, Gold).', 'trustie' ),
+					'parent'      => 'modules.perkie',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+			) );
+		}
+
+		// =====================================================
+		// WOO FEATURES - Only if Tracksies HQ is installed
+		// =====================================================
+		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				// Woo Module (parent for all Woo features).
+				'modules.hq' => array(
+					'label'       => __( 'Tracksies HQ', 'trustie' ),
+					'description' => __( 'WooCommerce integration: customer intelligence, order tracking, and more.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Customer Intelligence (children of Woo).
+				'hq.tags' => array(
+					'label'       => __( 'Tag System', 'trustie' ),
+					'description' => __( 'Customer tags based on order count, lifetime value, recency, and more.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.tags.commitment' => array(
+					'label'       => __( 'Commitment Channel', 'trustie' ),
+					'description' => __( 'Tags based on order count (First Timer, Repeat Buyer, Loyal, etc.).', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tags.tenure' => array(
+					'label'       => __( 'Tenure Channel', 'trustie' ),
+					'description' => __( 'Tags based on how long customer has been with you.', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tags.value' => array(
+					'label'       => __( 'Value Channel', 'trustie' ),
+					'description' => __( 'Tags based on lifetime value (Bronze, Silver, Gold, VIP).', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tags.price_sensitivity' => array(
+					'label'       => __( 'Price Sensitivity', 'trustie' ),
+					'description' => __( 'Track if customer uses discounts frequently.', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tags.engagement' => array(
+					'label'       => __( 'Engagement Channel', 'trustie' ),
+					'description' => __( 'Tags based on recency and risk of churn.', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tags.flags' => array(
+					'label'       => __( 'Customer Flags', 'trustie' ),
+					'description' => __( 'Manual flags like VIP, Caution, Banned.', 'trustie' ),
+					'parent'      => 'hq.tags',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.interactions' => array(
+					'label'       => __( 'Interaction Logging', 'trustie' ),
+					'description' => __( 'Log notes, complaints, preferences, and other customer interactions.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.aliases' => array(
+					'label'       => __( 'Customer Aliases', 'trustie' ),
+					'description' => __( 'Track alternative emails, addresses, and identifiers for customers.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.audit_log' => array(
+					'label'       => __( 'Audit Log', 'trustie' ),
+					'description' => __( 'Track changes to customers, settings, and staff actions.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.intel_panel' => array(
+					'label'       => __( 'Intel Panel', 'trustie' ),
+					'description' => __( 'Customer intelligence panel on WooCommerce order screens.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.hide_woo_metaboxes' => array(
+					'label'       => __( 'Replace WooCommerce order panels', 'trustie' ),
+					'description' => __( 'Hides the WooCommerce Order Data and Order Items metaboxes on the order edit screen. Order Hub provides all the same information. Disable this if you experience compatibility issues with other plugins.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.order_statuses' => array(
+					'label'       => __( 'Custom Order Statuses', 'trustie' ),
+					'description' => __( 'Add Packed, Shipped, Ready for Pickup statuses for better order flow.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tracking' => array(
+					'label'       => __( 'Shipment Tracking', 'trustie' ),
+					'description' => __( 'Add tracking numbers with carrier presets and auto-generated tracking URLs.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.tracking_auto_shipped' => array(
+					'label'       => __( 'Auto-Shipped Status', 'trustie' ),
+					'description' => __( 'Automatically set order to Shipped when tracking is added.', 'trustie' ),
+					'parent'      => 'hq.tracking',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.packed_by' => array(
+					'label'       => __( 'Packed By Tracking', 'trustie' ),
+					'description' => __( 'Track which staff member packed each order.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.priority' => array(
+					'label'       => __( 'Order Priority', 'trustie' ),
+					'description' => __( 'Set priority levels on orders for packing queue.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.order_sync' => array(
+					'label'       => __( 'Order Sync', 'trustie' ),
+					'description' => __( 'Sync WooCommerce orders to customer transaction history.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.import' => array(
+					'label'       => __( 'Import Orders', 'trustie' ),
+					'description' => __( 'One-time sync of existing WooCommerce orders to build customer profiles, lifetime values, and badge data.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.digital_auto_complete' => array(
+					'label'       => __( 'Digital Auto-Complete', 'trustie' ),
+					'description' => __( 'Automatically complete orders with only digital/downloadable products.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				// Email Features.
+				'hq.emails' => array(
+					'label'       => __( 'Email System', 'trustie' ),
+					'description' => __( 'Branded email templates and notifications.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.emails.store_alerts' => array(
+					'label'       => __( 'Store Alerts', 'trustie' ),
+					'description' => __( 'Send alerts to store owners (new orders, low stock, etc.).', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.emails.customer' => array(
+					'label'       => __( 'Customer Emails', 'trustie' ),
+					'description' => __( 'Transactional emails to customers.', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.emails.digest' => array(
+					'label'       => __( 'Daily Digest', 'trustie' ),
+					'description' => __( 'Daily summary email of store activity.', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.status_emails' => array(
+					'label'       => __( 'Status Change Emails', 'trustie' ),
+					'description' => __( 'Send customer emails when order status changes (Packed, Shipped, Ready).', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.status_emails.packed' => array(
+					'label'       => __( 'Packed Email', 'trustie' ),
+					'description' => __( 'Email when order is packed.', 'trustie' ),
+					'parent'      => 'hq.status_emails',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.status_emails.shipped' => array(
+					'label'       => __( 'Shipped Email', 'trustie' ),
+					'description' => __( 'Email when order ships with tracking info.', 'trustie' ),
+					'parent'      => 'hq.status_emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.status_emails.ready_pickup' => array(
+					'label'       => __( 'Ready for Pickup Email', 'trustie' ),
+					'description' => __( 'Email when order is ready for customer pickup.', 'trustie' ),
+					'parent'      => 'hq.status_emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.status_alerts' => array(
+					'label'       => __( 'Status Alerts', 'trustie' ),
+					'description' => __( 'Alert store owner when orders change status.', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.seller_emails' => array(
+					'label'       => __( 'Seller Emails', 'trustie' ),
+					'description' => __( 'Branded emails to customers from the store.', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.review_requests' => array(
+					'label'       => __( 'Review Request Emails', 'trustie' ),
+					'description' => __( 'Automated emails asking customers for reviews after purchase.', 'trustie' ),
+					'parent'      => 'hq.emails',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// PDF Documents.
+				'hq.pdf' => array(
+					'label'       => __( 'PDF Documents', 'trustie' ),
+					'description' => __( 'Generate PDF invoices and packing slips.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				'hq.pdf.invoices' => array(
+					'label'       => __( 'Invoices', 'trustie' ),
+					'description' => __( 'Generate PDF invoices for orders.', 'trustie' ),
+					'parent'      => 'hq.pdf',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.pdf.packing_slips' => array(
+					'label'       => __( 'Packing Slips', 'trustie' ),
+					'description' => __( 'Generate PDF packing slips for fulfilment.', 'trustie' ),
+					'parent'      => 'hq.pdf',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.pdf.reports' => array(
+					'label'       => __( 'Customer PDF Reports', 'trustie' ),
+					'description' => __( 'Generate PDF reports from customer profiles.', 'trustie' ),
+					'parent'      => 'hq.pdf',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+				// Form Capture.
+				'hq.form_capture' => array(
+					'label'       => __( 'Form Capture', 'trustie' ),
+					'description' => __( 'Capture contact form submissions and link to customers.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+
+				// Backend Processing (packing dashboard, split packing, returns, priority rules).
+				'hq.packing_dashboard' => array(
+					'label'       => __( 'Packing Dashboard', 'trustie' ),
+					'description' => __( 'Staff packing interface for claiming and fulfilling orders.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.split_packing' => array(
+					'label'       => __( 'Flexible Split Packing', 'trustie' ),
+					'description' => __( 'Pack orders your way — ship items in multiple packages, split quantities, or mark items unavailable with automatic refunds.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.split_packing.multi_package' => array(
+					'label'       => __( 'Multi-Package Fulfillment', 'trustie' ),
+					'description' => __( 'Distribute order items across multiple packages (e.g., ship fragile items separately).', 'trustie' ),
+					'parent'      => 'hq.split_packing',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.split_packing.partial_qty' => array(
+					'label'       => __( 'Partial Quantity Packing', 'trustie' ),
+					'description' => __( 'Pack specific quantities of an item — pack 1 of 3 units now, remaining 2 later.', 'trustie' ),
+					'parent'      => 'hq.split_packing',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.split_packing.unavailable' => array(
+					'label'       => __( 'Item Unavailability', 'trustie' ),
+					'description' => __( 'Mark items as unavailable with reason tracking (out of stock, damaged, discontinued).', 'trustie' ),
+					'parent'      => 'hq.split_packing',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.split_packing.auto_refund' => array(
+					'label'       => __( 'Auto-Refund on Unavailable', 'trustie' ),
+					'description' => __( 'Automatically create partial refund when marking items as unavailable with "Refund customer" resolution.', 'trustie' ),
+					'parent'      => 'hq.split_packing.unavailable',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.returns' => array(
+					'label'       => __( 'Returns Processing', 'trustie' ),
+					'description' => __( 'Full returns workflow: RMA generation, customer self-service, inspection, refunds. Adds Returns menu and My Account endpoint.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.priority_rules' => array(
+					'label'       => __( 'Priority Rules', 'trustie' ),
+					'description' => __( 'Configurable rules to prioritise orders by shipping method, customer status, order value, products, and more.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'hq.reports' => array(
+					'label'       => __( 'Scheduled Reports', 'trustie' ),
+					'description' => __( 'Automated email digests with store activity summaries (daily/weekly). For interactive analytics, use Squizzie.', 'trustie' ),
+					'parent'      => 'modules.hq',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+
+				// Integrations (with Woo).
+				'integrations.wp_fusion' => array(
+					'label'       => __( 'WP Fusion', 'trustie' ),
+					'description' => __( 'Sync Tracksies data with your CRM and marketing automation tools.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'integrations',
+					'default'     => false,
+				),
+				'integrations.review_import' => array(
+					'label'       => __( 'Review Import', 'trustie' ),
+					'description' => __( 'Import reviews from other platforms into Trustie.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+
+				// Tools (with Woo).
+				'tools.seeder' => array(
+					'label'       => __( 'Test Data Seeder', 'trustie' ),
+					'description' => __( 'Generate test products, customers, orders and reviews for development and demos.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'tools',
+					'default'     => true,
+				),
+			) );
+		}
+
+		// =====================================================
+		// SQUIZZIE FEATURES - Only if Tracksies Squizzie is installed
+		// =====================================================
+		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.squizzie' => array(
+					'label'       => __( 'Tracksies Squizzie', 'trustie' ),
+					'description' => __( 'Analytics and reporting for your WooCommerce store. Custom reports, scheduled delivery, and PDF export.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Analytics.
+				'squizzie.dashboard' => array(
+					'label'       => __( 'Analytics Dashboard', 'trustie' ),
+					'description' => __( 'Interactive dashboard with charts and key metrics.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.charts' => array(
+					'label'       => __( 'Charts & Visualisations', 'trustie' ),
+					'description' => __( 'Interactive charts for revenue, orders, products, and customers.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.clv' => array(
+					'label'       => __( 'Customer Lifetime Value', 'trustie' ),
+					'description' => __( 'Track and predict customer lifetime value based on purchase history.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.profit' => array(
+					'label'       => __( 'Profit Tracking', 'trustie' ),
+					'description' => __( 'Track product costs and calculate profit margins on orders.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Reports.
+				'squizzie.reports' => array(
+					'label'       => __( 'Custom Reports', 'trustie' ),
+					'description' => __( 'Build custom reports with drag-and-drop widgets.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.pdf' => array(
+					'label'       => __( 'PDF Export', 'trustie' ),
+					'description' => __( 'Export reports to PDF with your branding.', 'trustie' ),
+					'parent'      => 'squizzie.reports',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.scheduler' => array(
+					'label'       => __( 'Scheduled Reports', 'trustie' ),
+					'description' => __( 'Automatically send reports on a schedule (daily, weekly, monthly).', 'trustie' ),
+					'parent'      => 'squizzie.reports',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'squizzie.templates' => array(
+					'label'       => __( 'Report Templates', 'trustie' ),
+					'description' => __( 'Pre-built report templates for common use cases.', 'trustie' ),
+					'parent'      => 'squizzie.reports',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Integrations.
+				'squizzie.google_analytics' => array(
+					'label'       => __( 'Google Analytics', 'trustie' ),
+					'description' => __( 'Pull data from Google Analytics into your reports.', 'trustie' ),
+					'parent'      => 'modules.squizzie',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+			) );
+		}
+
+		// =====================================================
+		// TRUSTIE FEATURES - Only if Trustie Pro is installed
+		// =====================================================
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.trustie' => array(
+					'label'       => __( 'Tracksies Trustie', 'trustie' ),
+					'description' => __( 'Premium reviews and testimonials system with custom forms, photo uploads, and smart email sequences.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// ---- REVIEWS ----
+				'trustie.reviews' => array(
+					'label'       => __( 'Reviews', 'trustie' ),
+					'description' => __( 'Product and store reviews from customers. Collect feedback on purchases, display star ratings, and build social proof for your products.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+					'requires'    => 'woocommerce',
+				),
+				'trustie.custom_forms' => array(
+					'label'       => __( 'Custom Review Forms', 'trustie' ),
+					'description' => __( 'Create custom review forms with multiple questions beyond just star rating and text.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.ugc' => array(
+					'label'       => __( 'Photo Reviews', 'trustie' ),
+					'description' => __( 'Allow customers to upload photos with their reviews.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+					'trustie.site_reviews' => array(
+					'label'       => __( 'Site Reviews', 'trustie' ),
+					'description' => __( 'Collect general store/brand reviews separate from product reviews. Works without WooCommerce.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.floating_widget' => array(
+					'label'       => __( 'Floating Review/Testimonial Widget', 'trustie' ),
+					'description' => __( 'Show a floating tab on your site that slides out to display reviews and testimonials.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.sequences' => array(
+					'label'       => __( 'Smart Email Sequences', 'trustie' ),
+					'description' => __( 'Send multiple review request reminders with automatic stop when review is received.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.google_reviews' => array(
+					'label'       => __( 'Google Reviews', 'trustie' ),
+					'description' => __( 'Display Google Business reviews on your site via Places API.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.import_wizard' => array(
+					'label'       => __( 'Import Reviews', 'trustie' ),
+					'description' => __( 'Migrate reviews from WooCommerce, other review plugins, or CSV files with field mapping.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.helpful_voting' => array(
+					'label'       => __( 'Helpful Voting', 'trustie' ),
+					'description' => __( 'Add "Was this helpful?" voting buttons to reviews. Customers can upvote useful reviews.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.product_reviews' => array(
+					'label'       => __( 'Product Page Reviews', 'trustie' ),
+					'description' => __( 'Replace WooCommerce default reviews tab with enhanced Tracksies reviews on product pages.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.review_title' => array(
+					'label'       => __( 'Review Titles', 'trustie' ),
+					'description' => __( 'Allow customers to add a title/headline to their reviews.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.qa' => array(
+					'label'       => __( 'Q&A System', 'trustie' ),
+					'description' => __( 'Product questions and answers. Customers can ask questions and get answers from other customers or staff.', 'trustie' ),
+					'parent'      => 'trustie.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+					'requires'    => 'woocommerce',
+				),
+				'trustie.merchant_feed' => array(
+					'label'       => __( 'Google Merchant Feed', 'trustie' ),
+					'description' => __( 'Generate product review feeds for Google Merchant Center to show star ratings in Google Shopping.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => false,
+					'requires'    => 'woocommerce',
+				),
+				// ---- TESTIMONIALS ----
+				'trustie.testimonials' => array(
+					'label'       => __( 'Testimonials', 'trustie' ),
+					'description' => __( 'Service-based endorsements from clients. Collect and display testimonials for your services, consulting, or professional work.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// ---- SHARED FEATURES ----
+				'trustie.moderation' => array(
+					'label'       => __( 'Moderation Queue', 'trustie' ),
+					'description' => __( 'Review and approve submissions before publishing. Includes approve/reject controls and owner responses.', 'trustie' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+			) );
+		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
+			// =====================================================
+			// TRUSTIE FREE FEATURES - Basic features without Pro
+			// =====================================================
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.trustie_free' => array(
+					'label'       => __( 'Trustie Free', 'trustie' ),
+					'description' => __( 'Free reviews and testimonials system. Display customer feedback, collect testimonials, and show star ratings.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Testimonials.
+				'trustie_free.testimonials' => array(
+					'label'       => __( 'Testimonials', 'trustie' ),
+					'description' => __( 'Collect and display customer testimonials with customizable forms, field configuration, and "Copy to Google" post-submit flow.', 'trustie' ),
+					'parent'      => 'modules.trustie_free',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Product Reviews (requires WooCommerce).
+				'trustie_free.reviews' => array(
+					'label'       => __( 'Product Reviews', 'trustie' ),
+					'description' => __( 'WooCommerce product reviews with star ratings.', 'trustie' ),
+					'parent'      => 'modules.trustie_free',
+					'category'    => 'modules',
+					'default'     => true,
+					'requires'    => 'woocommerce',
+				),
+				// Review Request Email (single email after order completion).
+				'trustie_free.review_requests' => array(
+					'label'       => __( 'Review Request Email', 'trustie' ),
+					'description' => __( 'Send a single email after order completion asking customers for reviews.', 'trustie' ),
+					'parent'      => 'trustie_free.reviews',
+					'category'    => 'modules',
+					'default'     => true,
+					'requires'    => 'woocommerce',
+				),
+				// Google Reviews Display.
+				'trustie_free.google_reviews' => array(
+					'label'       => __( 'Google Reviews', 'trustie' ),
+					'description' => __( 'Display Google Business reviews on your site via Places API.', 'trustie' ),
+					'parent'      => 'modules.trustie_free',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Floating Widget.
+				'trustie_free.floating_widget' => array(
+					'label'       => __( 'Floating Widget', 'trustie' ),
+					'description' => __( 'Show a floating reviews tab on your site that opens to display testimonials and reviews.', 'trustie' ),
+					'parent'      => 'modules.trustie_free',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				// Moderation (auto-approve threshold).
+				'trustie_free.moderation' => array(
+					'label'       => __( 'Moderation', 'trustie' ),
+					'description' => __( 'Auto-approve reviews above a star threshold. Lower-rated reviews go to pending for manual review.', 'trustie' ),
+					'parent'      => 'modules.trustie_free',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+			) );
+		}
+
+		// =====================================================
+		// PACKSIE FEATURES - Only if Tracksies Packsie is installed (requires Woo)
+		// =====================================================
+		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
+			$this->feature_definitions = array_merge( $this->feature_definitions, array(
+				'modules.packsie' => array(
+					'label'       => __( 'Tracksies Packsie', 'trustie' ),
+					'description' => __( 'Frontend dashboards for warehouse staff with packing and returns interfaces.', 'trustie' ),
+					'parent'      => null,
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.staff_dashboard' => array(
+					'label'       => __( 'Staff Dashboard', 'trustie' ),
+					'description' => __( 'Unified staff dashboard with Orders, Returns, and Customers tabs.', 'trustie' ),
+					'parent'      => 'modules.packsie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.staff_nav' => array(
+					'label'       => __( 'Staff Navigation Bar', 'trustie' ),
+					'description' => __( 'Shared navigation bar across all staff dashboards for easy switching.', 'trustie' ),
+					'parent'      => 'modules.packsie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.dashboard' => array(
+					'label'       => __( 'Packing Dashboard', 'trustie' ),
+					'description' => __( 'Streamlined fulfilment interface for warehouse staff.', 'trustie' ),
+					'parent'      => 'modules.packsie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.sound_alerts' => array(
+					'label'       => __( 'Sound Alerts', 'trustie' ),
+					'description' => __( 'Play sounds for new orders and actions.', 'trustie' ),
+					'parent'      => 'packsie.dashboard',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.auto_refresh' => array(
+					'label'       => __( 'Auto Refresh', 'trustie' ),
+					'description' => __( 'Automatically refresh order queue every 30 seconds.', 'trustie' ),
+					'parent'      => 'packsie.dashboard',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.returns_tab' => array(
+					'label'       => __( 'Returns Tab', 'trustie' ),
+					'description' => __( 'Returns management tab in the unified staff dashboard.', 'trustie' ),
+					'parent'      => 'packsie.staff_dashboard',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.customers_tab' => array(
+					'label'       => __( 'Customers Tab', 'trustie' ),
+					'description' => __( 'Customer search and profiles tab in the staff dashboard.', 'trustie' ),
+					'parent'      => 'packsie.staff_dashboard',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.staff' => array(
+					'label'       => __( 'Staff Management', 'trustie' ),
+					'description' => __( 'Manage staff members for packing attribution and interaction assignment.', 'trustie' ),
+					'parent'      => 'modules.packsie',
+					'category'    => 'modules',
+					'default'     => false,
+				),
+			) );
+		}
+
+		/**
+		 * Filter feature definitions.
+		 *
+		 * Allows add-on plugins (Tracksies HQ, etc.) to register their features.
+		 *
+		 * @since 1.0.0
+		 * @param array $feature_definitions Feature definitions.
+		 */
+		$this->feature_definitions = apply_filters( 'tracksies_feature_definitions', $this->feature_definitions );
+	}
+
+	/**
+	 * Register hooks based on enabled features.
+	 *
+	 * Core principle: If it's OFF, hooks are never registered.
+	 *
+	 * @since 1.0.0
+	 */
+	private function register_hooks() {
+		// Only register hooks for enabled features.
+		// This is where the molecular control happens.
+
+		/**
+		 * Fires when Tracksies is ready to register feature hooks.
+		 *
+		 * Add-on plugins should hook here to conditionally register their functionality.
+		 *
+		 * @since 1.0.0
+		 * @param Tracksies_Features $features The features instance.
+		 */
+		do_action( 'tracksies_register_feature_hooks', $this );
+	}
+
+	/**
+	 * Check if a feature is enabled.
+	 *
+	 * Uses dot notation: 'hq.tags.commitment'
+	 * Checks parent features automatically - if parent is OFF, child is OFF.
+	 * Also checks requirements - if requirement not met, feature is OFF.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key in dot notation.
+	 * @return bool True if feature is enabled.
+	 */
+	public function is_enabled( $feature ) {
+		$features = $this->get_all();
+
+		// First check if the feature itself is enabled.
+		if ( empty( $features[ $feature ] ) ) {
+			return false;
+		}
+
+		// Check if this feature has requirements that must be met.
+		if ( isset( $this->feature_definitions[ $feature ]['requires'] ) ) {
+			$requirement = $this->feature_definitions[ $feature ]['requires'];
+			if ( ! $this->is_requirement_met( $requirement ) ) {
+				return false;
+			}
+		}
+
+		// Then check if this feature has a parent defined, and if so, check the parent.
+		if ( isset( $this->feature_definitions[ $feature ]['parent'] ) ) {
+			$parent = $this->feature_definitions[ $feature ]['parent'];
+			if ( ! $this->is_enabled( $parent ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Enable a feature.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key.
+	 * @return bool True on success.
+	 */
+	public function enable( $feature ) {
+		return $this->set( $feature, true );
+	}
+
+	/**
+	 * Disable a feature.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key.
+	 * @return bool True on success.
+	 */
+	public function disable( $feature ) {
+		return $this->set( $feature, false );
+	}
+
+	/**
+	 * Set a feature's enabled state.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key.
+	 * @param bool   $enabled Whether to enable or disable.
+	 * @return bool True on success.
+	 */
+	public function set( $feature, $enabled ) {
+		$features = $this->get_all();
+
+		$features[ $feature ] = (bool) $enabled;
+
+		if ( ! $enabled ) {
+			// Disabling a parent: disable all children recursively.
+			$features = $this->disable_children_recursive( $feature, $features );
+		} else {
+			// Enabling a parent: reset children to their definition defaults.
+			// This ensures children like hq.pdf.invoices (default: true) become
+			// active when the parent hq.pdf is enabled, even if the activator
+			// or a previous disable had set them to false.
+			$features = $this->enable_children_defaults( $feature, $features );
+		}
+
+		// Clear cache.
+		$this->features = null;
+
+		// Note: update_option returns false if value unchanged, so we always return true
+		// since the operation itself didn't fail - the value is what we want it to be.
+		update_option( 'tracksies_features', $features );
+
+		/**
+		 * Fires when a feature is toggled.
+		 *
+		 * @since 1.0.0
+		 * @param string $feature Feature key.
+		 * @param bool   $enabled New state.
+		 */
+		do_action( 'tracksies_feature_toggled', $feature, $enabled );
+
+		return true;
+	}
+
+	/**
+	 * Recursively disable all children of a feature.
+	 *
+	 * @since 1.3.0
+	 * @param string $parent_key The parent feature key.
+	 * @param array  $features   Current feature states.
+	 * @return array Updated feature states.
+	 */
+	private function disable_children_recursive( $parent_key, $features ) {
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( isset( $definition['parent'] ) && $definition['parent'] === $parent_key ) {
+				$features[ $key ] = false;
+				// Recurse to disable grandchildren.
+				$features = $this->disable_children_recursive( $key, $features );
+			}
+		}
+		return $features;
+	}
+
+	/**
+	 * Reset children to their definition defaults when enabling a parent.
+	 *
+	 * When a parent feature is enabled, its children should become active
+	 * according to their definition defaults. This handles the case where
+	 * the activator or a previous disable_children_recursive() set children
+	 * to false — enabling the parent should make default-true children active.
+	 *
+	 * @since 1.3.4
+	 * @param string $parent_key The parent feature key.
+	 * @param array  $features   Current feature states.
+	 * @return array Updated feature states.
+	 */
+	private function enable_children_defaults( $parent_key, $features ) {
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( isset( $definition['parent'] ) && $definition['parent'] === $parent_key ) {
+				// Reset child to its definition default.
+				$features[ $key ] = $definition['default'] ?? false;
+				// Recurse for grandchildren.
+				$features = $this->enable_children_defaults( $key, $features );
+			}
+		}
+		return $features;
+	}
+
+	/**
+	 * One-time migration: reset children to definition defaults when parent is enabled.
+	 *
+	 * The activator set ALL features to false, including children whose definition
+	 * default is true (e.g., hq.pdf.invoices). When a user enables the parent (hq.pdf),
+	 * the children stayed false because they were explicitly saved. This migration
+	 * fixes that by resetting default-true children to true when their parent is on.
+	 *
+	 * @since 1.3.4
+	 */
+	private function maybe_migrate_children_defaults() {
+		if ( get_option( 'tracksies_features_children_migrated' ) ) {
+			return;
+		}
+
+		$saved_states = get_option( 'tracksies_features', array() );
+		if ( empty( $saved_states ) ) {
+			update_option( 'tracksies_features_children_migrated', true );
+			return;
+		}
+
+		$changed = false;
+
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			// Only process children with a parent.
+			if ( ! isset( $definition['parent'] ) || null === $definition['parent'] ) {
+				continue;
+			}
+
+			$parent_key    = $definition['parent'];
+			$child_default = $definition['default'] ?? false;
+
+			// If parent is enabled, child default is true, but saved state is explicitly false,
+			// reset the child to its definition default.
+			if ( ! empty( $saved_states[ $parent_key ] )
+				&& $child_default
+				&& isset( $saved_states[ $key ] )
+				&& ! $saved_states[ $key ]
+			) {
+				$saved_states[ $key ] = true;
+				$changed              = true;
+			}
+		}
+
+		if ( $changed ) {
+			update_option( 'tracksies_features', $saved_states );
+			// Clear cached features so get_all() picks up changes.
+			$this->features = null;
+		}
+
+		update_option( 'tracksies_features_children_migrated', true );
+	}
+
+	/**
+	 * Get all feature states.
+	 *
+	 * @since 1.0.0
+	 * @return array Feature states keyed by feature key.
+	 */
+	public function get_all() {
+		if ( null === $this->features ) {
+			$saved_states = get_option( 'tracksies_features', array() );
+
+			// Only return features that are currently defined (ignore stale DB entries).
+			$this->features = array();
+			foreach ( $this->feature_definitions as $key => $definition ) {
+				$this->features[ $key ] = isset( $saved_states[ $key ] ) ? $saved_states[ $key ] : $definition['default'];
+			}
+		}
+
+		return $this->features;
+	}
+
+	/**
+	 * Get features with their full definitions.
+	 *
+	 * Returns feature definitions including label, description, category, etc.
+	 * Use this for rendering feature lists in admin UI.
+	 *
+	 * @since 1.0.0
+	 * @return array Feature definitions keyed by feature key.
+	 */
+	public function get_features() {
+		return $this->feature_definitions;
+	}
+
+	/**
+	 * Get feature definitions.
+	 *
+	 * @since 1.0.0
+	 * @return array Feature definitions.
+	 */
+	public function get_definitions() {
+		return $this->feature_definitions;
+	}
+
+	/**
+	 * Get feature definition by key.
+	 *
+	 * @since 1.0.0
+	 * @param string $feature Feature key.
+	 * @return array|null Feature definition or null if not found.
+	 */
+	public function get_definition( $feature ) {
+		return $this->feature_definitions[ $feature ] ?? null;
+	}
+
+	/**
+	 * Get child features of a parent.
+	 *
+	 * @since 1.0.0
+	 * @param string $parent Parent feature key.
+	 * @return array Child feature keys.
+	 */
+	public function get_children( $parent ) {
+		$children = array();
+
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( isset( $definition['parent'] ) && $definition['parent'] === $parent ) {
+				$children[] = $key;
+			}
+		}
+
+		return $children;
+	}
+
+	/**
+	 * Get category definitions.
+	 *
+	 * @since 1.0.0
+	 * @return array Category definitions with labels and descriptions.
+	 */
+	public function get_categories() {
+		$categories = array(
+			'modules' => array(
+				'label'       => __( 'Modules', 'trustie' ),
+				'description' => __( 'Tracksies modules extend core functionality. Woo adds WooCommerce intelligence including order processing and returns. Packsie provides frontend dashboards for warehouse staff. Enable modules here, then configure their sub-features below.', 'trustie' ),
+				'icon'        => 'fa-puzzle-piece',
+			),
+			'communications' => array(
+				'label'       => __( 'Communications', 'trustie' ),
+				'description' => __( 'Control how Tracksies communicates. Email templates, PDF documents, and scheduled reports. For reliable email delivery, configure SMTP in your WordPress settings.', 'trustie' ),
+				'icon'        => 'fa-envelope',
+			),
+			'integrations' => array(
+				'label'       => __( 'Integrations', 'trustie' ),
+				'description' => __( 'Connect with third-party tools. Page builders add Tracksies elements to your builder\'s library. Form plugins create customer records automatically. Enable only what you need.', 'trustie' ),
+				'icon'        => 'fa-plug',
+			),
+			'tools' => array(
+				'label'       => __( 'Tools', 'trustie' ),
+				'description' => __( 'Development and testing utilities. Enable tools for demo data generation and diagnostics.', 'trustie' ),
+				'icon'        => 'fa-toolbox',
+			),
+		);
+
+		/**
+		 * Filter feature categories.
+		 *
+		 * @since 1.0.0
+		 * @param array $categories Category definitions.
+		 */
+		return apply_filters( 'tracksies_feature_categories', $categories );
+	}
+
+	/**
+	 * Get features organized by category for settings UI.
+	 *
+	 * @since 1.0.0
+	 * @param string $category Optional category to filter by.
+	 * @return array Features grouped by category.
+	 */
+	public function get_by_category( $category = null ) {
+		$by_category = array();
+		$states      = $this->get_all();
+
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			$feat_category = $definition['category'] ?? 'modules';
+
+			if ( null !== $category && $feat_category !== $category ) {
+				continue;
+			}
+
+			if ( ! isset( $by_category[ $feat_category ] ) ) {
+				$by_category[ $feat_category ] = array();
+			}
+
+			// Include as top-level: features with no parent, OR features whose
+			// parent is in a different category (cross-category promotion).
+			$is_top_level = ( null === $definition['parent'] );
+			if ( ! $is_top_level && null !== $definition['parent'] ) {
+				$parent_def      = $this->feature_definitions[ $definition['parent'] ] ?? null;
+				$parent_category = $parent_def ? ( $parent_def['category'] ?? 'modules' ) : 'modules';
+				if ( $parent_category !== $feat_category ) {
+					$is_top_level = true;
+				}
+			}
+
+			if ( $is_top_level ) {
+				$requirement = $definition['requires'] ?? null;
+				$requirement_met = empty( $requirement ) || $this->is_requirement_met( $requirement );
+
+				$by_category[ $feat_category ][ $key ] = array(
+					'key'             => $key,
+					'label'           => $definition['label'] ?? $key,
+					'description'     => $definition['description'] ?? '',
+					'enabled'         => ! empty( $states[ $key ] ) && $requirement_met,
+					'requires'        => $requirement,
+					'requirement_met' => $requirement_met,
+					'children'        => array(),
+				);
+			}
+		}
+
+		// Build a flat map of which root each feature belongs to, then add children/grandchildren.
+		// This approach is more robust than checking $by_category[$category][$parent_key] directly,
+		// which only finds parents at root level and can miss features in edge cases.
+		$root_map = array(); // Maps feature key → root key it belongs to.
+
+		// Phase 2: Add direct children to their root parents (level 1).
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( null === $definition['parent'] ) {
+				continue;
+			}
+
+			$parent_key    = $definition['parent'];
+			$feat_category = $definition['category'] ?? 'modules';
+
+			if ( null !== $category && $feat_category !== $category ) {
+				continue;
+			}
+
+			// Check if parent is a root-level feature.
+			if ( isset( $by_category[ $feat_category ][ $parent_key ] ) ) {
+				$requirement        = $definition['requires'] ?? null;
+				$requirement_met    = empty( $requirement ) || $this->is_requirement_met( $requirement );
+				$parent_req_met     = $by_category[ $feat_category ][ $parent_key ]['requirement_met'];
+
+				$by_category[ $feat_category ][ $parent_key ]['children'][ $key ] = array(
+					'key'             => $key,
+					'label'           => $definition['label'] ?? $key,
+					'description'     => $definition['description'] ?? '',
+					'enabled'         => ! empty( $states[ $key ] ) && $requirement_met && $parent_req_met,
+					'requires'        => $requirement,
+					'requirement_met' => $requirement_met && $parent_req_met,
+					'children'        => array(),
+				);
+				$root_map[ $key ] = $parent_key;
+			}
+		}
+
+		// Phase 3: Add grandchildren (level 2) - features whose parent is a child of a root.
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( null === $definition['parent'] ) {
+				continue;
+			}
+
+			// Skip if already added as a direct child.
+			$parent_key    = $definition['parent'];
+			$feat_category = $definition['category'] ?? 'modules';
+
+			if ( null !== $category && $feat_category !== $category ) {
+				continue;
+			}
+
+			// If the parent was added as a child in Phase 2, we know its root.
+			if ( isset( $root_map[ $parent_key ] ) ) {
+				$root_key = $root_map[ $parent_key ];
+				if ( isset( $by_category[ $feat_category ][ $root_key ]['children'][ $parent_key ] ) ) {
+					$requirement     = $definition['requires'] ?? null;
+					$requirement_met = empty( $requirement ) || $this->is_requirement_met( $requirement );
+					$parent_req_met  = $by_category[ $feat_category ][ $root_key ]['children'][ $parent_key ]['requirement_met'];
+
+					$by_category[ $feat_category ][ $root_key ]['children'][ $parent_key ]['children'][ $key ] = array(
+						'key'             => $key,
+						'label'           => $definition['label'] ?? $key,
+						'description'     => $definition['description'] ?? '',
+						'enabled'         => ! empty( $states[ $key ] ) && $requirement_met && $parent_req_met,
+						'requires'        => $requirement,
+						'requirement_met' => $requirement_met && $parent_req_met,
+					);
+					$root_map[ $key ] = $root_key;
+				}
+			}
+		}
+
+		// Verification pass: ensure all features with a root-level parent are present in children.
+		// This catches edge cases where features are defined but not placed by the phases above.
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( null === $definition['parent'] ) {
+				continue;
+			}
+
+			$parent_key    = $definition['parent'];
+			$feat_category = $definition['category'] ?? 'modules';
+
+			if ( null !== $category && $feat_category !== $category ) {
+				continue;
+			}
+
+			// Only verify features whose parent is a root — deeper nesting is handled by Phase 3.
+			if ( ! isset( $by_category[ $feat_category ][ $parent_key ] ) ) {
+				continue;
+			}
+
+			// If this feature is already in the parent's children, skip.
+			if ( isset( $by_category[ $feat_category ][ $parent_key ]['children'][ $key ] ) ) {
+				continue;
+			}
+
+			// Missing child — add it now.
+			$requirement     = $definition['requires'] ?? null;
+			$requirement_met = empty( $requirement ) || $this->is_requirement_met( $requirement );
+			$parent_req_met  = $by_category[ $feat_category ][ $parent_key ]['requirement_met'];
+
+			$by_category[ $feat_category ][ $parent_key ]['children'][ $key ] = array(
+				'key'             => $key,
+				'label'           => $definition['label'] ?? $key,
+				'description'     => $definition['description'] ?? '',
+				'enabled'         => ! empty( $states[ $key ] ) && $requirement_met && $parent_req_met,
+				'requires'        => $requirement,
+				'requirement_met' => $requirement_met && $parent_req_met,
+				'children'        => array(),
+			);
+			$root_map[ $key ] = $parent_key;
+
+			// Also add any grandchildren for this newly-added child.
+			foreach ( $this->feature_definitions as $gc_key => $gc_def ) {
+				if ( isset( $gc_def['parent'] ) && $gc_def['parent'] === $key ) {
+					$gc_cat = $gc_def['category'] ?? 'modules';
+					if ( null !== $category && $gc_cat !== $category ) {
+						continue;
+					}
+					$gc_req     = $gc_def['requires'] ?? null;
+					$gc_req_met = empty( $gc_req ) || $this->is_requirement_met( $gc_req );
+					$by_category[ $feat_category ][ $parent_key ]['children'][ $key ]['children'][ $gc_key ] = array(
+						'key'             => $gc_key,
+						'label'           => $gc_def['label'] ?? $gc_key,
+						'description'     => $gc_def['description'] ?? '',
+						'enabled'         => ! empty( $states[ $gc_key ] ) && $gc_req_met && $requirement_met && $parent_req_met,
+						'requires'        => $gc_req,
+						'requirement_met' => $gc_req_met && $requirement_met && $parent_req_met,
+					);
+				}
+			}
+		}
+
+		return null !== $category ? ( $by_category[ $category ] ?? array() ) : $by_category;
+	}
+
+	/**
+	 * Get features organized by hierarchy for settings UI.
+	 *
+	 * @since 1.0.0
+	 * @return array Hierarchical feature structure.
+	 */
+	public function get_hierarchy() {
+		$hierarchy = array();
+		$states    = $this->get_all();
+
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( null === $definition['parent'] ) {
+				// Top-level feature.
+				$hierarchy[ $key ] = array(
+					'key'         => $key,
+					'label'       => $definition['label'],
+					'description' => $definition['description'],
+					'enabled'     => ! empty( $states[ $key ] ),
+					'children'    => array(),
+				);
+			}
+		}
+
+		// Add children.
+		foreach ( $this->feature_definitions as $key => $definition ) {
+			if ( null !== $definition['parent'] && isset( $hierarchy[ $definition['parent'] ] ) ) {
+				$hierarchy[ $definition['parent'] ]['children'][ $key ] = array(
+					'key'         => $key,
+					'label'       => $definition['label'],
+					'description' => $definition['description'],
+					'enabled'     => ! empty( $states[ $key ] ),
+				);
+			}
+		}
+
+		return $hierarchy;
+	}
+
+	/**
+	 * Bulk update feature states.
+	 *
+	 * @since 1.0.0
+	 * @param array $features Array of feature key => enabled state.
+	 * @return bool True on success.
+	 */
+	public function bulk_update( $features ) {
+		$current = $this->get_all();
+
+		foreach ( $features as $key => $enabled ) {
+			// Only update known features.
+			if ( isset( $this->feature_definitions[ $key ] ) ) {
+				$current[ $key ] = (bool) $enabled;
+
+				// If disabling a parent, disable children.
+				if ( ! $enabled ) {
+					foreach ( $this->get_children( $key ) as $child ) {
+						$current[ $child ] = false;
+					}
+				}
+			}
+		}
+
+		// Clear cache.
+		$this->features = null;
+
+		$result = update_option( 'tracksies_features', $current );
+
+		/**
+		 * Fires after bulk feature update.
+		 *
+		 * @since 1.0.0
+		 * @param array $features Updated features.
+		 */
+		do_action( 'tracksies_features_bulk_updated', $features );
+
+		return $result;
+	}
+
+	/**
+	 * Check if a feature requirement is met.
+	 *
+	 * @since 1.3.0
+	 * @param string $requirement The requirement key (e.g., 'woocommerce').
+	 * @return bool True if requirement is met.
+	 */
+	public function is_requirement_met( $requirement ) {
+		if ( empty( $requirement ) ) {
+			return true;
+		}
+
+		switch ( strtolower( $requirement ) ) {
+			case 'woocommerce':
+			case 'woo':
+				return class_exists( 'WooCommerce' ) || defined( 'WC_VERSION' );
+
+			default:
+				/**
+				 * Filter to check custom requirements.
+				 *
+				 * @since 1.3.0
+				 * @param bool   $met         Whether the requirement is met.
+				 * @param string $requirement The requirement key.
+				 */
+				return apply_filters( 'tracksies_requirement_met', false, $requirement );
+		}
+	}
+
+	/**
+	 * Get human-readable label for a requirement.
+	 *
+	 * @since 1.3.0
+	 * @param string $requirement The requirement key.
+	 * @return string Human-readable label.
+	 */
+	public function get_requirement_label( $requirement ) {
+		$labels = array(
+			'woocommerce' => __( 'Requires WooCommerce', 'trustie' ),
+			'woo'         => __( 'Requires WooCommerce', 'trustie' ),
+		);
+
+		return $labels[ strtolower( $requirement ) ] ?? sprintf(
+			/* translators: %s: requirement name */
+			__( 'Requires %s', 'trustie' ),
+			ucfirst( $requirement )
+		);
+	}
+
+	/**
+	 * Get list of enabled features (for debugging/status).
+	 *
+	 * @since 1.0.0
+	 * @return array List of enabled feature keys.
+	 */
+	public function get_enabled_list() {
+		$enabled = array();
+		$all     = $this->get_all();
+
+		foreach ( $all as $key => $state ) {
+			if ( $state ) {
+				$enabled[] = $key;
+			}
+		}
+
+		return $enabled;
+	}
+}

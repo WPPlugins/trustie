@@ -1,0 +1,524 @@
+<?php
+/**
+ * Trustie Google Reviews.
+ *
+ * Fetch and display Google Business reviews via Places API.
+ * Shared class used by both Trustie Free and Trustie Pro.
+ *
+ * @package Tracksies
+ * @since 1.0.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// Version-aware guard - prevent duplicate loading.
+if ( defined( 'TRUSTIE_GOOGLE_VERSION' ) || class_exists( 'Trustie_Google', false ) ) {
+	return;
+}
+define( 'TRUSTIE_GOOGLE_VERSION', '1.0.0' );
+define( 'TRUSTIE_GOOGLE_LOADED', true ); // Backward compat.
+
+/**
+ * Trustie Google Reviews class.
+ */
+class Trustie_Google {
+
+	/**
+	 * Singleton instance.
+	 *
+	 * @var Trustie_Google
+	 */
+	private static $instance = null;
+
+	/**
+	 * Cache key prefix.
+	 *
+	 * @var string
+	 */
+	private $cache_prefix = 'tracksies_google_reviews_';
+
+	/**
+	 * Cache duration in seconds (24 hours).
+	 *
+	 * @var int
+	 */
+	private $cache_duration = DAY_IN_SECONDS;
+
+	/**
+	 * Get singleton instance.
+	 *
+	 * @return Trustie_Google
+	 */
+	public static function get_instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor.
+	 */
+	private function __construct() {
+		$this->register_shortcodes();
+		$this->register_ajax();
+		$this->register_styles();
+	}
+
+	/**
+	 * Register frontend styles.
+	 */
+	private function register_styles() {
+		// Find the CSS file relative to the plugin that loaded this class.
+		$css_file = 'assets/css/google-reviews.css';
+		$css_url  = '';
+
+		if ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
+			$css_url = TRUSTIE_PLUGIN_URL . $css_file;
+		} elseif ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
+			$css_url = TRUSTIE_PRO_PLUGIN_URL . $css_file;
+		}
+
+		if ( $css_url ) {
+			$version = defined( 'TRUSTIE_VERSION' ) ? TRUSTIE_VERSION : ( defined( 'TRUSTIE_PRO_VERSION' ) ? TRUSTIE_PRO_VERSION : '1.0.0' );
+			wp_register_style( 'trustie-google-reviews', $css_url, array(), $version );
+		}
+	}
+
+	/**
+	 * Register AJAX handlers.
+	 */
+	private function register_ajax() {
+		add_action( 'wp_ajax_trustie_test_google_connection', array( $this, 'ajax_test_connection' ) );
+	}
+
+	/**
+	 * AJAX: Test Google Places API connection.
+	 */
+	public function ajax_test_connection() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'trustie' ) ) );
+		}
+
+		check_ajax_referer( 'trustie_google_test', 'nonce' );
+
+		// Get settings from POST or from saved options.
+		$api_key  = isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : $this->get_api_key();
+		$place_id = isset( $_POST['place_id'] ) ? sanitize_text_field( wp_unslash( $_POST['place_id'] ) ) : $this->get_place_id();
+
+		if ( empty( $api_key ) ) {
+			wp_send_json_error( array( 'message' => __( 'Please enter an API key.', 'trustie' ) ) );
+		}
+
+		if ( empty( $place_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'Please enter a Place ID.', 'trustie' ) ) );
+		}
+
+		// Force fetch to bypass cache.
+		$result = $this->fetch_reviews( $place_id, true );
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+
+		wp_send_json_success( array(
+			'message'    => sprintf(
+				/* translators: %1$s: place name, %2$d: review count */
+				__( 'Connected! Found "%1$s" with %2$d reviews.', 'trustie' ),
+				$result['place_name'],
+				$result['total_reviews']
+			),
+			'place_name' => $result['place_name'],
+			'rating'     => $result['average_rating'],
+			'count'      => $result['total_reviews'],
+		) );
+	}
+
+	/**
+	 * Register shortcodes.
+	 */
+	private function register_shortcodes() {
+		add_shortcode( 'tracksies_google_reviews', array( $this, 'shortcode_google_reviews' ) );
+		add_shortcode( 'trustie_google_reviews', array( $this, 'shortcode_google_reviews' ) );
+		add_shortcode( 'tracksies_google_badge', array( $this, 'shortcode_google_badge' ) );
+	}
+
+	/**
+	 * Get API key.
+	 *
+	 * @return string|null API key or null if not set.
+	 */
+	private function get_api_key() {
+		return Tracksies_Helpers::get_setting( 'google_places_api_key' );
+	}
+
+	/**
+	 * Get Place ID.
+	 *
+	 * @return string|null Place ID or null if not set.
+	 */
+	private function get_place_id() {
+		return Tracksies_Helpers::get_setting( 'google_place_id' );
+	}
+
+	/**
+	 * Fetch reviews from Google Places API (New).
+	 *
+	 * @param string $place_id Google Place ID.
+	 * @param bool   $force    Force refresh, bypass cache.
+	 * @return array|WP_Error Reviews data or error.
+	 */
+	public function fetch_reviews( $place_id = null, $force = false ) {
+		$place_id = $place_id ?: $this->get_place_id();
+		$api_key  = $this->get_api_key();
+
+		if ( empty( $api_key ) ) {
+			return new WP_Error( 'no_api_key', __( 'Google Places API key is not configured.', 'trustie' ) );
+		}
+
+		if ( empty( $place_id ) ) {
+			return new WP_Error( 'no_place_id', __( 'Google Place ID is not configured.', 'trustie' ) );
+		}
+
+		// Check cache first.
+		$cache_key = $this->cache_prefix . md5( $place_id );
+		if ( ! $force ) {
+			$cached = get_transient( $cache_key );
+			if ( false !== $cached ) {
+				Tracksies_Debug::debug( 'trustie', 'Google reviews loaded from cache for place ' . $place_id );
+				return $cached;
+			}
+		}
+
+		// Build API URL (new Places API).
+		$url = 'https://places.googleapis.com/v1/places/' . $place_id;
+
+		$response = wp_remote_get( $url, array(
+			'timeout' => 15,
+			'headers' => array(
+				'Content-Type'     => 'application/json',
+				'X-Goog-Api-Key'   => $api_key,
+				'X-Goog-FieldMask' => 'displayName,rating,userRatingCount,reviews,googleMapsUri',
+			),
+		) );
+
+		if ( is_wp_error( $response ) ) {
+			Tracksies_Debug::error( 'trustie', 'Google Places API request failed — ' . $response->get_error_message(), array( 'place_id' => $place_id ) );
+			return $response;
+		}
+
+		$body = wp_remote_retrieve_body( $response );
+		$data = json_decode( $body, true );
+
+		// Check for API errors (new API returns error object).
+		if ( empty( $data ) || isset( $data['error'] ) ) {
+			$error_message = $data['error']['message'] ?? __( 'Failed to fetch Google reviews.', 'trustie' );
+			Tracksies_Debug::error( 'trustie', 'Google Places API error — ' . $error_message, array( 'place_id' => $place_id, 'status' => wp_remote_retrieve_response_code( $response ) ) );
+			return new WP_Error( 'api_error', $error_message );
+		}
+
+		// Format the data (new API response format).
+		$formatted = array(
+			'place_name'     => $data['displayName']['text'] ?? '',
+			'place_url'      => $data['googleMapsUri'] ?? '',
+			'average_rating' => $data['rating'] ?? 0,
+			'total_reviews'  => $data['userRatingCount'] ?? 0,
+			'reviews'        => array(),
+			'fetched_at'     => current_time( 'mysql' ),
+		);
+
+		if ( ! empty( $data['reviews'] ) ) {
+			foreach ( $data['reviews'] as $review ) {
+				// Calculate relative time from publishTime.
+				$publish_time  = $review['publishTime'] ?? '';
+				$relative_time = '';
+				if ( $publish_time ) {
+					$timestamp     = strtotime( $publish_time );
+					$relative_time = human_time_diff( $timestamp, current_time( 'timestamp' ) ) . ' ' . __( 'ago', 'trustie' );
+				}
+
+				$formatted['reviews'][] = array(
+					'author_name'       => $review['authorAttribution']['displayName'] ?? '',
+					'author_url'        => $review['authorAttribution']['uri'] ?? '',
+					'profile_photo_url' => $review['authorAttribution']['photoUri'] ?? '',
+					'rating'            => $review['rating'] ?? 0,
+					'text'              => $review['text']['text'] ?? '',
+					'time'              => $publish_time ? strtotime( $publish_time ) : 0,
+					'relative_time'     => $review['relativePublishTimeDescription'] ?? $relative_time,
+				);
+			}
+		}
+
+		// Cache the result.
+		set_transient( $cache_key, $formatted, $this->cache_duration );
+
+		Tracksies_Debug::info( 'trustie', 'Google reviews fetched for "' . $formatted['place_name'] . '" — ' . count( $formatted['reviews'] ) . ' reviews, ' . $formatted['average_rating'] . ' average (' . $formatted['total_reviews'] . ' total)', array( 'place_id' => $place_id ) );
+
+		return $formatted;
+	}
+
+	/**
+	 * Get cached reviews or fetch if needed.
+	 *
+	 * @return array|WP_Error Reviews data or error.
+	 */
+	public function get_reviews() {
+		return $this->fetch_reviews();
+	}
+
+	/**
+	 * Clear cached reviews.
+	 *
+	 * @param string $place_id Place ID.
+	 */
+	public function clear_cache( $place_id = null ) {
+		$place_id  = $place_id ?: $this->get_place_id();
+		$cache_key = $this->cache_prefix . md5( $place_id );
+		delete_transient( $cache_key );
+	}
+
+	/**
+	 * Shortcode: Display Google reviews.
+	 *
+	 * Uses the shared card renderer for consistent styling across
+	 * all review types (product, site, testimonial, Google).
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_google_reviews( $atts ) {
+		// Check feature - support both Pro and Free keys.
+		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
+			return '';
+		}
+
+		$atts = shortcode_atts( array(
+			'place_id'    => '',
+			'limit'       => 5,
+			'min_rating'  => 0,
+			'show_photos' => 'true',
+			'layout'      => 'grid', // grid, list, carousel, masonry
+			'columns'     => 2,
+		), $atts, 'tracksies_google_reviews' );
+
+		$place_id = $atts['place_id'] ?: $this->get_place_id();
+
+		if ( empty( $place_id ) ) {
+			if ( current_user_can( 'manage_options' ) ) {
+				return '<p class="tracksies-notice">' . esc_html__( 'Google Place ID not configured. Go to Tracksies Settings to set it up.', 'trustie' ) . '</p>';
+			}
+			return '';
+		}
+
+		$data = $this->fetch_reviews( $place_id );
+
+		if ( is_wp_error( $data ) ) {
+			if ( current_user_can( 'manage_options' ) ) {
+				return '<p class="tracksies-notice tracksies-notice--error">' . esc_html( $data->get_error_message() ) . '</p>';
+			}
+			return '';
+		}
+
+		if ( empty( $data['reviews'] ) ) {
+			return '<p class="tracksies-notice">' . esc_html__( 'No Google reviews found.', 'trustie' ) . '</p>';
+		}
+
+		// Filter by minimum rating.
+		$reviews = array_filter( $data['reviews'], function( $review ) use ( $atts ) {
+			return $review['rating'] >= (int) $atts['min_rating'];
+		} );
+
+		// Limit reviews.
+		$reviews = array_slice( $reviews, 0, (int) $atts['limit'] );
+
+		if ( empty( $reviews ) ) {
+			return '';
+		}
+
+		$brand_hub = Tracksies_Brand_Hub::get_instance();
+		$colors    = $brand_hub->get_colors();
+
+		// Ensure FontAwesome is loaded for star icons.
+		$brand_hub->enqueue_fontawesome();
+
+		// Use shared card renderer if available.
+		$use_card_renderer = function_exists( 'trustie_card_renderer' );
+
+		wp_enqueue_style( 'trustie-google-reviews' );
+
+		ob_start();
+		?>
+		<div class="tracksies-google-reviews tracksies-google-reviews--<?php echo esc_attr( $atts['layout'] ); ?>">
+			<div class="tracksies-google-reviews__header">
+				<img src="https://www.google.com/favicon.ico" alt="Google" class="tracksies-google-reviews__icon" width="20" height="20">
+				<span class="tracksies-google-reviews__title"><?php esc_html_e( 'Google Reviews', 'trustie' ); ?></span>
+				<span class="tracksies-google-reviews__rating">
+					<span class="tracksies-google-reviews__stars">
+						<?php
+						echo wp_kses_post( $brand_hub->render_rating( $data['average_rating'], 0, array( 'show_count' => false, 'schema' => false ) ) ); ?>
+					</span>
+					<span class="tracksies-google-reviews__avg"><?php echo esc_html( number_format( $data['average_rating'], 1 ) ); ?></span>
+					<span class="tracksies-google-reviews__count">
+						<?php
+						printf(
+							/* translators: %d: number of reviews */
+							esc_html( _n( '(%d review)', '(%d reviews)', $data['total_reviews'], 'trustie' ) ),
+							intval( $data['total_reviews'] )
+						);
+						?>
+					</span>
+				</span>
+			</div>
+
+			<?php
+			$grid_classes = array(
+				'tracksies-google-reviews__grid',
+				'tracksies-google-reviews__grid--cols-' . esc_attr( $atts['columns'] ),
+				'trustie-columns-' . esc_attr( $atts['columns'] ),
+			);
+			if ( 'masonry' === $atts['layout'] ) {
+				$grid_classes[] = 'trustie-layout-masonry';
+			}
+			?>
+			<div class="<?php echo esc_attr( implode( ' ', $grid_classes ) ); ?>">
+				<?php foreach ( $reviews as $review ) : ?>
+					<?php
+					if ( $use_card_renderer ) {
+						echo wp_kses_post( trustie_card_renderer()->render( array(
+							'id'           => 'google-' . esc_attr( md5( $review['author_name'] . $review['time'] ) ),
+							'type'         => 'google',
+							'rating'       => intval( $review['rating'] ),
+							'content'      => esc_html( $review['text'] ),
+							'author'       => esc_html( $review['author_name'] ),
+							'avatar'       => esc_url( $review['profile_photo_url'] ?? '' ),
+							'date_display' => esc_html( $review['relative_time'] ),
+							'verified'     => false,
+						), array(
+							'show_source'  => true,
+							'show_helpful' => false,
+							'show_photos'  => esc_attr( 'true' === $atts['show_photos'] ),
+						) ) );
+					} else {
+						// Fallback to inline rendering.
+						?>
+						<div class="tracksies-google-review">
+							<div class="tracksies-google-review__header">
+								<?php if ( 'true' === $atts['show_photos'] && ! empty( $review['profile_photo_url'] ) ) : ?>
+									<img src="<?php echo esc_url( $review['profile_photo_url'] ); ?>" alt="" class="tracksies-google-review__photo" width="40" height="40">
+								<?php else : ?>
+									<div class="tracksies-google-review__photo tracksies-google-review__photo--placeholder">
+										<?php echo esc_html( mb_substr( $review['author_name'], 0, 1 ) ); ?>
+									</div>
+								<?php endif; ?>
+								<div class="tracksies-google-review__meta">
+									<?php if ( ! empty( $review['author_url'] ) ) : ?>
+										<a href="<?php echo esc_url( $review['author_url'] ); ?>" target="_blank" rel="noopener" class="tracksies-google-review__author">
+											<?php echo esc_html( $review['author_name'] ); ?>
+										</a>
+									<?php else : ?>
+										<span class="tracksies-google-review__author"><?php echo esc_html( $review['author_name'] ); ?></span>
+									<?php endif; ?>
+									<span class="tracksies-google-review__time"><?php echo esc_html( $review['relative_time'] ); ?></span>
+								</div>
+							</div>
+							<div class="tracksies-google-review__rating">
+								<?php
+						echo wp_kses_post( $brand_hub->render_rating( $review['rating'], 0, array( 'show_count' => false, 'schema' => false ) ) ); ?>
+							</div>
+							<?php if ( ! empty( $review['text'] ) ) : ?>
+								<div class="tracksies-google-review__text">
+									<?php echo wp_kses_post( wpautop( esc_html( $review['text'] ) ) ); ?>
+								</div>
+							<?php endif; ?>
+						</div>
+						<?php
+					}
+					?>
+				<?php endforeach; ?>
+			</div>
+
+			<?php if ( ! empty( $data['place_url'] ) ) : ?>
+				<div class="tracksies-google-reviews__footer">
+					<a href="<?php echo esc_url( $data['place_url'] ); ?>" target="_blank" rel="noopener" class="tracksies-google-reviews__link">
+						<?php esc_html_e( 'See all reviews on Google', 'trustie' ); ?> &rarr;
+					</a>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<?php
+		// Output LocalBusiness + AggregateRating + Review JSON-LD schema.
+		if ( class_exists( 'Trustie_Schema' ) ) {
+			Trustie_Schema::render_local_business_schema( $data );
+		}
+		?>
+
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Shortcode: Display Google rating badge.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 * @return string HTML output.
+	 */
+	public function shortcode_google_badge( $atts ) {
+		// Check feature - support both Pro and Free keys.
+		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
+			return '';
+		}
+
+		$atts = shortcode_atts( array(
+			'place_id' => '',
+			'style'    => 'default', // default, compact, minimal
+		), $atts, 'tracksies_google_badge' );
+
+		$place_id = $atts['place_id'] ?: $this->get_place_id();
+
+		if ( empty( $place_id ) ) {
+			return '';
+		}
+
+		$data = $this->fetch_reviews( $place_id );
+
+		if ( is_wp_error( $data ) || empty( $data['average_rating'] ) ) {
+			return '';
+		}
+
+		$brand_hub = Tracksies_Brand_Hub::get_instance();
+
+		// Ensure FontAwesome is loaded for star icons.
+		$brand_hub->enqueue_fontawesome();
+		wp_enqueue_style( 'trustie-google-reviews' );
+
+		ob_start();
+		?>
+		<div class="tracksies-google-badge tracksies-google-badge--<?php echo esc_attr( $atts['style'] ); ?>">
+			<img src="https://www.google.com/favicon.ico" alt="Google" class="tracksies-google-badge__icon" width="16" height="16">
+			<span class="tracksies-google-badge__stars">
+				<?php
+						echo wp_kses_post( $brand_hub->render_rating( $data['average_rating'], 0, array( 'show_count' => false, 'schema' => false ) ) ); ?>
+			</span>
+			<span class="tracksies-google-badge__rating"><?php echo esc_html( number_format( $data['average_rating'], 1 ) ); ?></span>
+			<?php if ( 'minimal' !== $atts['style'] ) : ?>
+				<span class="tracksies-google-badge__count">
+					<?php
+					printf(
+						/* translators: %d: number of reviews */
+						esc_html( _n( '(%d)', '(%d)', $data['total_reviews'], 'trustie' ) ),
+						intval( $data['total_reviews'] )
+					);
+					?>
+				</span>
+			<?php endif; ?>
+		</div>
+
+		<?php
+		return ob_get_clean();
+	}
+}

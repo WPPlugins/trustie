@@ -1,0 +1,1601 @@
+<?php
+/**
+ * Review Request Emails for Trustie.
+ *
+ * Sends review request emails after order completed.
+ * Free: Single email X days after order.
+ * Pro: Multi-email sequences with stop-on-review.
+ *
+ * @package Trustie
+ * @since 1.0.0
+ */
+
+// Prevent direct access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+if ( class_exists( 'Trustie_Requests' ) ) {
+	return;
+}
+
+/**
+ * Trustie Requests class.
+ */
+class Trustie_Requests {
+
+	/**
+	 * Singleton instance.
+	 *
+	 * @var Trustie_Requests
+	 */
+	private static $instance = null;
+
+	/**
+	 * Get singleton instance.
+	 *
+	 * @return Trustie_Requests
+	 */
+	public static function get_instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor.
+	 */
+	private function __construct() {
+		$this->register_hooks();
+	}
+
+	/**
+	 * Register hooks.
+	 */
+	private function register_hooks() {
+		// Site review request hook (for Pipeline and other integrations).
+		// This works without WooCommerce for general testimonial requests.
+		add_action( 'trustie_request_site_review', array( $this, 'send_site_review_request' ), 10, 2 );
+
+		// WooCommerce product review requests (only when WooCommerce is active).
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
+
+		// Schedule cron job for product review requests.
+		// This is THE email system - used by both Free and Pro for seamless up/downgrade.
+		add_action( 'init', array( $this, 'schedule_cron' ) );
+		add_action( 'trustie_send_requests', array( $this, 'process_review_requests' ) );
+
+		// Track order for review request scheduling.
+		// Free: triggers on payment/processing (days after purchase).
+		// Pro: triggers on completion/shipped (days after shipping).
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			add_action( 'woocommerce_order_status_completed', array( $this, 'on_order_completed' ), 10, 2 );
+		} else {
+			add_action( 'woocommerce_order_status_processing', array( $this, 'on_order_completed' ), 10, 2 );
+		}
+
+		// Add email actions for WooCommerce.
+		add_filter( 'woocommerce_email_classes', array( $this, 'add_email_class' ) );
+
+		// CRITICAL: Stop sequences when customer leaves a review.
+		add_action( 'comment_post', array( $this, 'on_review_submitted' ), 10, 3 );
+
+		// Cancel review request when order is cancelled, refunded, or failed.
+		add_action( 'woocommerce_order_status_cancelled', array( $this, 'on_order_cancelled' ) );
+		add_action( 'woocommerce_order_status_refunded', array( $this, 'on_order_cancelled' ) );
+		add_action( 'woocommerce_order_status_failed', array( $this, 'on_order_cancelled' ) );
+
+		// Cancel review request when a return is approved.
+		add_action( 'tracksies_return_status_updated', array( $this, 'on_return_approved' ), 10, 3 );
+
+		// Handle unsubscribe requests.
+		add_action( 'init', array( $this, 'handle_unsubscribe' ) );
+
+		// Handle review landing (login redirect for email links).
+		add_action( 'init', array( $this, 'handle_review_landing' ) );
+	}
+
+	/**
+	 * Check if sequences are enabled (Pro feature).
+	 *
+	 * @return bool True if sequences enabled.
+	 */
+	private function sequences_enabled() {
+		// Check for Pro and feature flag.
+		if ( ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			return false;
+		}
+
+		// Check feature flag if function exists.
+		if ( function_exists( 'tracksies_feature_enabled' ) ) {
+			return tracksies_feature_enabled( 'trustie.sequences' );
+		}
+
+		return true; // Pro active, assume enabled.
+	}
+
+	/**
+	 * Get email styles from Brand Hub or fallback to Trustie settings.
+	 *
+	 * @return array Style values for email templates.
+	 */
+	private function get_email_styles() {
+		// Try Brand Hub first.
+		if ( class_exists( 'Tracksies_Brand_Hub' ) ) {
+			$brand_hub = Tracksies_Brand_Hub::get_instance();
+			$styles = $brand_hub->get_inline_styles();
+
+			return array(
+				'primary_color'    => $styles['primary'] ?? '#3E7CB1',
+				'header_bg'        => $styles['header_bg'] ?? '#3E7CB1',
+				'header_text'      => $styles['header_text'] ?? '#ffffff',
+				'footer_bg'        => $styles['footer_bg'] ?? '#f9f9f9',
+				'footer_text'      => $styles['footer_text'] ?? '#666666',
+				'text_color'       => $styles['color'] ?? '#333333',
+				'star_color'       => $styles['rating_star'] ?? '#FFB800',
+				'surface_color'    => $styles['surface'] ?? '#f9f9f9',
+				'border_color'     => $styles['border'] ?? '#eeeeee',
+				'button_text'      => '#ffffff',
+				'font_body'        => $styles['font_body'] ?? "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+			);
+		}
+
+		// Try Brand Hub option directly (for when class isn't loaded).
+		$brand_hub = get_option( 'tracksies_brand_hub', array() );
+		if ( ! empty( $brand_hub['colours'] ) ) {
+			return array(
+				'primary_color'    => $brand_hub['colours']['primary'] ?? '#3E7CB1',
+				'header_bg'        => $brand_hub['colours']['header_bg'] ?? '#3E7CB1',
+				'header_text'      => $brand_hub['colours']['header_text'] ?? '#ffffff',
+				'footer_bg'        => $brand_hub['colours']['footer_bg'] ?? '#f9f9f9',
+				'footer_text'      => $brand_hub['colours']['footer_text'] ?? '#666666',
+				'text_color'       => $brand_hub['colours']['text'] ?? '#333333',
+				'star_color'       => $brand_hub['colours']['stars'] ?? $brand_hub['rating']['star_color'] ?? '#FFB800',
+				'surface_color'    => $brand_hub['colours']['surface'] ?? '#f9f9f9',
+				'border_color'     => $brand_hub['colours']['border'] ?? '#eeeeee',
+				'button_text'      => $brand_hub['colours']['button_primary_text'] ?? '#ffffff',
+				'font_body'        => "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+			);
+		}
+
+		// Fall back to Trustie settings.
+		$settings = trustie_get_settings();
+		return array(
+			'primary_color'    => $settings['primary_color'] ?? '#0073aa',
+			'header_bg'        => $settings['primary_color'] ?? '#0073aa',
+			'header_text'      => '#ffffff',
+			'footer_bg'        => '#f9f9f9',
+			'footer_text'      => '#666666',
+			'text_color'       => '#333333',
+			'star_color'       => $settings['star_color'] ?? '#FFB800',
+			'surface_color'    => '#f9f9f9',
+			'border_color'     => '#eeeeee',
+			'button_text'      => '#ffffff',
+			'font_body'        => "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+		);
+	}
+
+	/**
+	 * Check if Tracksies HQ or HQ is active.
+	 *
+	 * When the parent plugin is active, it handles review request timing
+	 * based on shipping date rather than purchase date.
+	 *
+	 * @return bool True if parent plugin is active.
+	 */
+	private function parent_plugin_active() {
+		return defined( 'TRACKSIES_HQ_VERSION' ) || defined( 'TRACKSIES_HQ_VERSION' );
+	}
+
+	/**
+	 * Get settings.
+	 *
+	 * @return array Settings.
+	 */
+	public function get_settings() {
+		$defaults = array(
+			'enabled'           => true,
+			'days_after'        => 7,
+			'email_subject'     => __( 'How was your order from {site_title}?', 'trustie' ),
+			'email_heading'     => __( 'We\'d love your feedback!', 'trustie' ),
+			'email_body'        => __( "Hi {customer_name},\n\nWe hope you're enjoying your recent order! We'd really appreciate it if you could take a moment to leave a review.\n\nYour feedback helps other customers and helps us improve.\n\nThank you!", 'trustie' ),
+			'button_text'       => __( 'Leave a Review', 'trustie' ),
+			// Sequence settings (Pro).
+			'sequence_enabled'  => true,
+			'sequence_emails'   => 3,
+			'sequence_delays'   => array( 7, 14, 21 ), // Days after order for each email.
+			'stop_on_review'    => true, // Always true - core feature.
+		);
+
+		$settings = get_option( 'trustie_request_settings', array() );
+
+		return wp_parse_args( $settings, $defaults );
+	}
+
+	/**
+	 * Save settings.
+	 *
+	 * @param array $settings Settings to save.
+	 */
+	public function save_settings( $settings ) {
+		$sanitized = array(
+			'enabled'          => ! empty( $settings['enabled'] ),
+			'days_after'       => max( 1, min( 60, absint( $settings['days_after'] ?? 7 ) ) ),
+			'email_subject'    => sanitize_text_field( $settings['email_subject'] ?? '' ),
+			'email_heading'    => sanitize_text_field( $settings['email_heading'] ?? '' ),
+			'email_body'       => sanitize_textarea_field( $settings['email_body'] ?? '' ),
+			'button_text'      => sanitize_text_field( $settings['button_text'] ?? '' ),
+			// Sequence settings (Pro).
+			'sequence_enabled' => ! empty( $settings['sequence_enabled'] ),
+			'sequence_emails'  => max( 1, min( 5, absint( $settings['sequence_emails'] ?? 3 ) ) ),
+		);
+
+		// Sanitize sequence delays.
+		if ( ! empty( $settings['sequence_delays'] ) && is_array( $settings['sequence_delays'] ) ) {
+			$sanitized['sequence_delays'] = array_map( 'absint', $settings['sequence_delays'] );
+			sort( $sanitized['sequence_delays'] );
+		}
+
+		update_option( 'trustie_request_settings', $sanitized );
+	}
+
+	/**
+	 * Get sequence delays based on settings.
+	 *
+	 * @return array Array of delay days for each email.
+	 */
+	private function get_sequence_delays() {
+		$settings = $this->get_settings();
+
+		// Free version: single email.
+		if ( ! $this->sequences_enabled() || empty( $settings['sequence_enabled'] ) ) {
+			return array( $settings['days_after'] );
+		}
+
+		// Pro: get delays from templates.
+		// IMPORTANT: The initial email delay uses days_after from settings (user-configurable).
+		// Follow-up email delays come from templates.
+		$templates = get_option( 'trustie_review_templates', array() );
+		$template_keys = array( 'initial', 'followup_1', 'followup_2', 'followup_3' );
+		$delays = array();
+
+		foreach ( $template_keys as $index => $key ) {
+			$template = $templates[ $key ] ?? array();
+
+			// Only include if template is active.
+			$is_active = $template['is_active'] ?? ( $index < 2 ); // Default: initial and followup_1 active.
+
+			if ( $is_active ) {
+				if ( 'initial' === $key ) {
+					// Initial email uses days_after from settings (single source of truth).
+					$delays[] = absint( $settings['days_after'] );
+				} else {
+					// Follow-up emails use their template delay, must be > initial delay.
+					$template_delay = $template['delay_days'] ?? ( ( $index + 1 ) * 7 );
+					// Ensure follow-up is at least 3 days after the initial email.
+					$min_followup = $settings['days_after'] + ( $index * 3 );
+					$delays[] = max( absint( $template_delay ), $min_followup );
+				}
+			}
+		}
+
+		// If no templates active, fall back to single email.
+		if ( empty( $delays ) ) {
+			return array( $settings['days_after'] );
+		}
+
+		// Sort delays to ensure proper order.
+		sort( $delays );
+
+		return $delays;
+	}
+
+	/**
+	 * Track order completion - schedule review request sequence.
+	 *
+	 * @param int      $order_id Order ID.
+	 * @param WC_Order $order    Order object.
+	 */
+	public function on_order_completed( $order_id, $order = null ) {
+		if ( ! $order ) {
+			$order = wc_get_order( $order_id );
+		}
+
+		if ( ! $order ) {
+			return;
+		}
+
+		$settings = $this->get_settings();
+
+		if ( ! $settings['enabled'] ) {
+			return;
+		}
+
+		// Check if already scheduled (by Trustie or HQ).
+		if ( $order->get_meta( '_trustie_review_request_scheduled' ) ) {
+			return;
+		}
+
+		// If HQ already set a due date (e.g. via shipped status), don't overwrite it.
+		if ( $order->get_meta( '_trustie_review_request_due' ) ) {
+			return;
+		}
+
+		// Check if customer opted out.
+		$email = $order->get_billing_email();
+		if ( $this->customer_opted_out( $email ) ) {
+			Tracksies_Debug::info( 'trustie', 'Review request skipped for order #' . $order->get_order_number() . ' — customer ' . $email . ' has unsubscribed', array( 'order_id' => $order_id ) );
+			return;
+		}
+
+		// Get sequence delays.
+		$delays = $this->get_sequence_delays();
+		$total_steps = count( $delays );
+		$completed_at = current_time( 'mysql' );
+
+		// Schedule first email (use current_time for consistency with process_review_requests).
+		$first_delay = $delays[0];
+		$review_due = wp_date( 'Y-m-d H:i:s', strtotime( "+{$first_delay} days", strtotime( $completed_at ) ) );
+
+		$order->update_meta_data( '_trustie_review_request_due', $review_due );
+		$order->update_meta_data( '_trustie_review_request_sent', '0' );
+		$order->update_meta_data( '_trustie_review_request_step', 1 );
+		$order->update_meta_data( '_trustie_review_request_total_steps', $total_steps );
+		$order->update_meta_data( '_trustie_review_request_scheduled', current_time( 'mysql' ) );
+		$order->save();
+
+		Tracksies_Debug::info( 'trustie', 'Review request scheduled for order #' . $order->get_order_number() . ' — first email due ' . $review_due . ' (' . $first_delay . ' days, ' . $total_steps . ' emails in sequence)', array( 'order_id' => $order_id, 'email' => $email, 'due' => $review_due ) );
+	}
+
+	/**
+	 * Handle when a review is submitted - cancel pending sequences.
+	 *
+	 * @param int        $comment_id       Comment ID.
+	 * @param int|string $comment_approved Approval status.
+	 * @param array      $comment_data     Comment data.
+	 */
+	public function on_review_submitted( $comment_id, $comment_approved, $comment_data ) {
+		// Only handle product reviews.
+		if ( empty( $comment_data['comment_type'] ) || 'review' !== $comment_data['comment_type'] ) {
+			return;
+		}
+
+		$email = $comment_data['comment_author_email'] ?? '';
+		$product_id = $comment_data['comment_post_ID'] ?? 0;
+
+		if ( empty( $email ) || empty( $product_id ) ) {
+			return;
+		}
+
+		Tracksies_Debug::info( 'trustie', 'Customer ' . $email . ' submitted a review — cancelling pending review request emails', array( 'comment_id' => $comment_id, 'product_id' => $product_id ) );
+
+		// Find orders with this email that have pending review requests.
+		$this->cancel_sequences_for_customer( $email, 'Review submitted' );
+
+		/**
+		 * Fires when a review is submitted and sequences are cancelled.
+		 *
+		 * @param int    $comment_id Comment/review ID.
+		 * @param string $email      Customer email.
+		 * @param int    $product_id Product ID reviewed.
+		 */
+		do_action( 'trustie_review_submitted_sequence_cancelled', $comment_id, $email, $product_id );
+	}
+
+	/**
+	 * Cancel review request when order status changes to cancelled, refunded, or failed.
+	 *
+	 * @param int $order_id Order ID.
+	 */
+	public function on_order_cancelled( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
+
+		// Only cancel if there's a pending request.
+		if ( '0' !== $order->get_meta( '_trustie_review_request_sent' ) ) {
+			return;
+		}
+
+		$status = $order->get_status();
+		$reason_map = array(
+			'cancelled' => 'Order cancelled',
+			'refunded'  => 'Order refunded',
+			'failed'    => 'Order payment failed',
+		);
+
+		$reason = $reason_map[ $status ] ?? 'Order status changed';
+		$this->cancel_email( $order_id );
+
+		// Update the reason to be more specific than "Manually cancelled".
+		$order->update_meta_data( '_trustie_review_request_cancel_reason', $reason );
+		$order->save();
+
+		Tracksies_Debug::info( 'trustie', 'Review request cancelled for order #' . $order->get_order_number() . ' — ' . $reason, array( 'order_id' => $order_id ) );
+	}
+
+	/**
+	 * Cancel review request when a return is initiated for the order.
+	 *
+	 * If a customer is returning a product, they shouldn't receive a review request.
+	 * Triggers on requested, approved, and refunded statuses.
+	 *
+	 * @param int    $return_id  Return ID.
+	 * @param string $new_status New status (requested, approved, rejected, refunded, etc.).
+	 * @param string $old_status Previous status.
+	 */
+	public function on_return_approved( $return_id, $new_status, $old_status ) {
+		// Cancel on any return initiation — if they're returning it, they don't want a review request.
+		$cancel_statuses = array( 'requested', 'approved', 'refunded' );
+		if ( ! in_array( $new_status, $cancel_statuses, true ) ) {
+			return;
+		}
+
+		// Get the order ID from the return.
+		global $wpdb;
+		$table_name = $wpdb->prefix . 'tracksies_returns';
+
+		// Only proceed if returns table exists (Woo plugin active).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time check for table existence.
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name ) ) !== $table_name ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Single lookup by return ID; table name is safe (prefixed constant).
+		$order_id = $wpdb->get_var(
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is safe (prefixed constant).
+			$wpdb->prepare( "SELECT order_id FROM {$table_name} WHERE id = %d", $return_id )
+		);
+
+		if ( ! $order_id ) {
+			return;
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
+
+		// Only cancel if there's a pending request.
+		if ( '0' !== $order->get_meta( '_trustie_review_request_sent' ) ) {
+			return;
+		}
+
+		$this->cancel_email( $order_id );
+		$order->update_meta_data( '_trustie_review_request_cancel_reason', 'Return ' . $new_status );
+		$order->save();
+
+		Tracksies_Debug::info( 'trustie', 'Review request cancelled for order #' . $order_id . ' — return ' . $new_status, array( 'order_id' => $order_id, 'return_id' => $return_id ) );
+	}
+
+	/**
+	 * Cancel all pending sequences for a customer.
+	 *
+	 * @param string $email  Customer email.
+	 * @param string $reason Cancellation reason.
+	 * @return int Number of orders cancelled.
+	 */
+	public function cancel_sequences_for_customer( $email, $reason = '' ) {
+		if ( empty( $email ) ) {
+			return 0;
+		}
+
+		// Find orders with pending review requests for this email.
+		$orders = wc_get_orders( array(
+			'limit'        => -1,
+			'status'       => 'completed',
+			'billing_email' => $email,
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Required for order meta lookup to find pending sequences.
+			'meta_query'   => array(
+				array(
+					'key'     => '_trustie_review_request_sent',
+					'value'   => '0',
+					'compare' => '=',
+				),
+			),
+		) );
+
+		$cancelled = 0;
+		foreach ( $orders as $order ) {
+			// Mark as cancelled (not sent).
+			$order->update_meta_data( '_trustie_review_request_sent', '1' );
+			$order->update_meta_data( '_trustie_review_request_cancelled', current_time( 'mysql' ) );
+			$order->update_meta_data( '_trustie_review_request_cancel_reason', $reason );
+			$order->save();
+			$cancelled++;
+		}
+
+		return $cancelled;
+	}
+
+	/**
+	 * Check if customer has opted out of review requests.
+	 *
+	 * @param string $email Customer email.
+	 * @return bool True if opted out.
+	 */
+	private function customer_opted_out( $email ) {
+		$opted_out = get_option( 'trustie_review_unsubscribed', array() );
+		return in_array( strtolower( $email ), array_map( 'strtolower', $opted_out ), true );
+	}
+
+	/**
+	 * Handle unsubscribe request.
+	 */
+	public function handle_unsubscribe() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Secure token-based link, nonce not applicable.
+		if ( ! isset( $_GET['trustie_unsubscribe'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Secure token-based link, nonce not applicable.
+		$email = isset( $_GET['email'] ) ? sanitize_email( wp_unslash( $_GET['email'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Secure token-based link, nonce not applicable.
+		$token = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : '';
+
+		if ( empty( $email ) || ! hash_equals( wp_hash( $email . 'unsubscribe' ), $token ) ) {
+			Tracksies_Debug::warning( 'trustie', 'Invalid unsubscribe link attempted', array( 'email' => $email ) );
+			wp_die( esc_html__( 'Invalid unsubscribe link.', 'trustie' ) );
+		}
+
+		// Add to opted-out list.
+		$opted_out = get_option( 'trustie_review_unsubscribed', array() );
+		$opted_out[] = strtolower( $email );
+		$opted_out = array_unique( $opted_out );
+		update_option( 'trustie_review_unsubscribed', $opted_out );
+
+		// Cancel any pending sequences.
+		$this->cancel_sequences_for_customer( $email, 'Customer unsubscribed' );
+
+		Tracksies_Debug::info( 'trustie', 'Customer ' . $email . ' unsubscribed from review request emails' );
+
+		wp_die(
+			esc_html__( 'You have been unsubscribed from review request emails.', 'trustie' ),
+			esc_html__( 'Unsubscribed', 'trustie' ),
+			array( 'response' => 200 )
+		);
+	}
+
+	/**
+	 * Generate a secure review link for email.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param int    $order_id   Order ID.
+	 * @param string $email      Customer email.
+	 * @return string Review landing URL.
+	 */
+	public function get_review_link( $product_id, $order_id, $email ) {
+		$token = wp_hash( $product_id . $order_id . $email . 'review' );
+
+		return add_query_arg( array(
+			'trustie_review' => 1,
+			'product'        => $product_id,
+			'order'          => $order_id,
+			'email'          => rawurlencode( $email ),
+			'token'          => $token,
+		), home_url() );
+	}
+
+	/**
+	 * Handle review landing from email links.
+	 *
+	 * Validates token, logs in user if they have account, redirects to review form.
+	 */
+	public function handle_review_landing() {
+		if ( ! isset( $_GET['trustie_review'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Initial routing check only; HMAC token verified below before any data is used.
+			return;
+		}
+
+		// Read and sanitize parameters first.
+		$token      = isset( $_GET['token'] ) ? sanitize_text_field( wp_unslash( $_GET['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- HMAC token verified below.
+		$product_id = isset( $_GET['product'] ) ? absint( wp_unslash( $_GET['product'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$order_id   = isset( $_GET['order'] ) ? absint( wp_unslash( $_GET['order'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$email      = sanitize_email( wp_unslash( $_GET['email'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		// SECURITY: Validate HMAC token (timing-safe).
+		// This replaces nonce verification for email links because nonces are tied
+		// to a user session and cannot work across browsers or devices. The token
+		// is generated using wp_hash() with a secret key known only to this site.
+		$expected_token = wp_hash( $product_id . $order_id . $email . 'review' );
+		if ( ! hash_equals( $expected_token, $token ) ) {
+			Tracksies_Debug::warning( 'trustie', 'Invalid review link attempted — token mismatch', array( 'email' => $email, 'product_id' => $product_id, 'order_id' => $order_id ) );
+			wp_die( esc_html__( 'Invalid review link. Please check your email for the correct link.', 'trustie' ) );
+		}
+
+		// Get the product.
+		$product = wc_get_product( $product_id );
+		if ( ! $product ) {
+			wp_die( esc_html__( 'Product not found.', 'trustie' ) );
+		}
+
+		// Build the final review URL.
+		$review_url = get_permalink( $product_id ) . '#respond';
+
+		// Check if user is already logged in.
+		if ( is_user_logged_in() ) {
+			wp_safe_redirect( $review_url );
+			exit;
+		}
+
+		// Check if user exists with this email.
+		$user = get_user_by( 'email', $email );
+
+		if ( $user ) {
+			// User exists - auto-login them (secure because token was validated).
+			wp_set_current_user( $user->ID );
+			wp_set_auth_cookie( $user->ID, true );
+
+			// Redirect to review form.
+			wp_safe_redirect( $review_url );
+			exit;
+		}
+
+		// No account - redirect to login with return URL.
+		$login_url = add_query_arg( array(
+			'redirect_to' => rawurlencode( $review_url ),
+		), wc_get_page_permalink( 'myaccount' ) );
+
+		// Add a notice explaining why they need to log in.
+		if ( function_exists( 'wc_add_notice' ) ) {
+			wc_add_notice( __( 'Please log in or create an account to leave your review.', 'trustie' ), 'notice' );
+		}
+
+		wp_safe_redirect( $login_url );
+		exit;
+	}
+
+	/**
+	 * Check if customer has already reviewed products from an order.
+	 *
+	 * @param WC_Order $order Order object.
+	 * @return bool True if customer has reviewed any product from the order.
+	 */
+	private function customer_reviewed_order( $order ) {
+		global $wpdb;
+
+		$email = $order->get_billing_email();
+		if ( empty( $email ) ) {
+			return false;
+		}
+
+		// Get product IDs from order.
+		$product_ids = array();
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			if ( $product ) {
+				$product_ids[] = $product->get_id();
+				// Also check parent product for variations.
+				if ( $product->get_parent_id() ) {
+					$product_ids[] = $product->get_parent_id();
+				}
+			}
+		}
+
+		if ( empty( $product_ids ) ) {
+			return false;
+		}
+
+		// Check for reviews from this email on any of the products.
+		$placeholders = implode( ', ', array_fill( 0, count( $product_ids ), '%d' ) );
+		$query_args = array_merge( array( $email ), $product_ids );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Real-time check before sending email; $placeholders is generated from array_fill, $wpdb->comments is safe.
+		$count = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$wpdb->comments}
+			WHERE comment_author_email = %s
+			AND comment_post_ID IN ({$placeholders})
+			AND comment_type = 'review'
+			AND comment_approved != 'spam'",
+			$query_args
+		) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $count > 0;
+	}
+
+	/**
+	 * Schedule cron job.
+	 */
+	public function schedule_cron() {
+		if ( ! wp_next_scheduled( 'trustie_send_requests' ) ) {
+			wp_schedule_event( time(), 'hourly', 'trustie_send_requests' );
+		}
+	}
+
+	/**
+	 * Unschedule cron job (when parent plugin takes over).
+	 */
+	private function unschedule_cron() {
+		$timestamp = wp_next_scheduled( 'trustie_send_requests' );
+		if ( $timestamp ) {
+			wp_unschedule_event( $timestamp, 'trustie_send_requests' );
+		}
+	}
+
+	/**
+	 * Process pending review requests.
+	 */
+	public function process_review_requests() {
+		$settings = $this->get_settings();
+
+		if ( ! $settings['enabled'] ) {
+			return;
+		}
+
+		Tracksies_Debug::debug( 'trustie', 'Review request cron started' );
+
+		// When HQ is active, orders may be in 'shipped' status (not just 'completed').
+		$statuses = defined( 'TRACKSIES_HQ_VERSION' ) ? array( 'shipped', 'completed' ) : 'completed';
+
+		$orders = wc_get_orders( array(
+			'limit'        => 50,
+			'status'       => $statuses,
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
+			'meta_key'     => '_trustie_review_request_sent',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
+			'meta_value'   => '0',
+			'meta_compare' => '=',
+			'orderby'      => 'date',
+			'order'        => 'ASC',
+		) );
+
+		$now       = current_time( 'mysql' );
+		$delays    = $this->get_sequence_delays();
+		$sent_count    = 0;
+		$skipped_count = 0;
+		$failed_count  = 0;
+
+		Tracksies_Debug::debug( 'trustie', count( $orders ) . ' orders in review request queue' );
+
+		foreach ( $orders as $order ) {
+			$review_due = $order->get_meta( '_trustie_review_request_due' );
+
+			if ( ! $review_due ) {
+				continue;
+			}
+
+			// Check if due date has passed.
+			if ( strtotime( $review_due ) > strtotime( $now ) ) {
+				continue;
+			}
+
+			// CRITICAL: Check if customer opted out.
+			$email = $order->get_billing_email();
+			if ( $this->customer_opted_out( $email ) ) {
+				$order->update_meta_data( '_trustie_review_request_sent', '1' );
+				$order->update_meta_data( '_trustie_review_request_cancelled', $now );
+				$order->update_meta_data( '_trustie_review_request_cancel_reason', 'Customer opted out' );
+				$order->save();
+				Tracksies_Debug::info( 'trustie', 'Review email skipped for order #' . $order->get_order_number() . ' — customer ' . $email . ' has unsubscribed' );
+				++$skipped_count;
+				continue;
+			}
+
+			// CRITICAL: Check if customer has already reviewed before EVERY email.
+			if ( $this->customer_reviewed_order( $order ) ) {
+				$order->update_meta_data( '_trustie_review_request_sent', '1' );
+				$order->update_meta_data( '_trustie_review_request_cancelled', $now );
+				$order->update_meta_data( '_trustie_review_request_cancel_reason', 'Already reviewed' );
+				$order->save();
+				Tracksies_Debug::info( 'trustie', 'Review email skipped for order #' . $order->get_order_number() . ' — customer already reviewed' );
+				++$skipped_count;
+				continue;
+			}
+
+			// Get current step.
+			$current_step = (int) $order->get_meta( '_trustie_review_request_step' );
+			$total_steps = (int) $order->get_meta( '_trustie_review_request_total_steps' );
+
+			if ( ! $current_step ) {
+				$current_step = 1;
+			}
+			if ( ! $total_steps ) {
+				$total_steps = count( $delays );
+			}
+
+			// Send review request for this step.
+			$sent = $this->send_review_request( $order, $current_step, $total_steps );
+
+			if ( ! $sent ) {
+				// Email failed — leave the request in queue so cron retries next run.
+				++$failed_count;
+				continue;
+			}
+
+			++$sent_count;
+
+			// Record this email was sent.
+			$order->update_meta_data( '_trustie_review_request_step_' . $current_step . '_sent', $now );
+			$order->update_meta_data( '_trustie_review_request_sent_at', $now );
+
+			// Check if there are more steps in the sequence.
+			$next_step = $current_step + 1;
+			if ( $next_step <= $total_steps && isset( $delays[ $next_step - 1 ] ) ) {
+				// Schedule next email.
+				$scheduled_at = $order->get_meta( '_trustie_review_request_scheduled' );
+				if ( ! $scheduled_at ) {
+					$scheduled_at = $order->get_date_completed() ? $order->get_date_completed()->format( 'Y-m-d H:i:s' ) : $now;
+				}
+				$next_delay = $delays[ $next_step - 1 ];
+				$next_due = wp_date( 'Y-m-d H:i:s', strtotime( "+{$next_delay} days", strtotime( $scheduled_at ) ) );
+
+				$order->update_meta_data( '_trustie_review_request_due', $next_due );
+				$order->update_meta_data( '_trustie_review_request_step', $next_step );
+				// Keep sent as '0' to allow next email.
+			} else {
+				// Sequence complete.
+				$order->update_meta_data( '_trustie_review_request_sent', '1' );
+				$order->update_meta_data( '_trustie_review_request_completed', $now );
+			}
+
+			$order->save();
+		}
+
+		Tracksies_Debug::info( 'trustie', 'Review request cron completed — ' . $sent_count . ' sent, ' . $skipped_count . ' skipped, ' . $failed_count . ' failed' );
+	}
+
+	/**
+	 * Send review request email.
+	 *
+	 * @param WC_Order $order       Order object.
+	 * @param int      $step        Current step (1-based).
+	 * @param int      $total_steps Total steps in sequence.
+	 */
+	public function send_review_request( $order, $step = 1, $total_steps = 1 ) {
+		$settings = $this->get_settings();
+
+		// Get products from order for review links.
+		$products = array();
+		$email    = $order->get_billing_email();
+
+		// Pro: Build map of fully unavailable items so we don't ask for reviews on products never received.
+		$unavailable_item_ids = array();
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$unavailable_items = $order->get_meta( '_tracksies_unavailable_items' );
+			if ( is_array( $unavailable_items ) ) {
+				$unavailable_qty = array();
+				foreach ( $unavailable_items as $ua ) {
+					$ua_item_id = $ua['item_id'] ?? 0;
+					if ( $ua_item_id ) {
+						$unavailable_qty[ $ua_item_id ] = ( $unavailable_qty[ $ua_item_id ] ?? 0 ) + ( $ua['qty'] ?? 0 );
+					}
+				}
+				foreach ( $order->get_items() as $item ) {
+					$item_id = $item->get_id();
+					if ( isset( $unavailable_qty[ $item_id ] ) && $unavailable_qty[ $item_id ] >= $item->get_quantity() ) {
+						$unavailable_item_ids[ $item_id ] = true;
+					}
+				}
+			}
+		}
+
+		foreach ( $order->get_items() as $item ) {
+			if ( isset( $unavailable_item_ids[ $item->get_id() ] ) ) {
+				continue;
+			}
+			$product = $item->get_product();
+			if ( $product && $product->is_visible() ) {
+				$products[] = array(
+					'name'  => $product->get_name(),
+					'url'   => $this->get_review_link( $product->get_id(), $order->get_id(), $email ),
+					'image' => wp_get_attachment_image_url( $product->get_image_id(), 'thumbnail' ),
+				);
+			}
+		}
+
+		if ( empty( $products ) ) {
+			return;
+		}
+
+		// Get template based on step.
+		$template = $this->get_email_template( $step, $total_steps );
+
+		// Build unsubscribe URL.
+		$email = $order->get_billing_email();
+		$unsubscribe_url = add_query_arg( array(
+			'trustie_unsubscribe' => 1,
+			'email'               => $email,
+			'token'               => wp_hash( $email . 'unsubscribe' ),
+		), home_url() );
+
+		// Replace placeholders.
+		$replacements = array(
+			'{site_title}'      => get_bloginfo( 'name' ),
+			'{customer_name}'   => $order->get_billing_first_name(),
+			'{order_number}'    => $order->get_order_number(),
+			'{unsubscribe_url}' => $unsubscribe_url,
+		);
+
+		$subject     = strtr( $template['subject'], $replacements );
+		$heading     = strtr( $template['heading'], $replacements );
+		$body        = strtr( $template['body'], $replacements );
+		$button_text = $template['button_text'] ?? $settings['button_text'];
+
+		// Build email HTML.
+		$email_html = $this->get_email_html( $order, $products, $heading, $body, $button_text, $unsubscribe_url );
+
+		// Send email.
+		$to = $order->get_billing_email();
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+
+		$sent = wp_mail( $to, $subject, $email_html, $headers );
+
+		if ( $sent ) {
+			Tracksies_Debug::info( 'trustie', 'Review request email sent to ' . $to . ' for order #' . $order->get_order_number() . ' (step ' . $step . '/' . $total_steps . ')', array( 'order_id' => $order->get_id() ) );
+
+			/**
+			 * Fires after review request email is sent.
+			 *
+			 * @param WC_Order $order       Order object.
+			 * @param array    $products    Products in order.
+			 * @param int      $step        Current step.
+			 * @param int      $total_steps Total steps.
+			 */
+			do_action( 'trustie_review_request_sent', $order, $products, $step, $total_steps );
+		} else {
+			Tracksies_Debug::error( 'trustie', 'Review request email to ' . $to . ' failed to send for order #' . $order->get_order_number() . ' — check your SMTP settings', array( 'order_id' => $order->get_id(), 'step' => $step ) );
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Get email template for a specific step.
+	 *
+	 * @param int $step        Current step (1-based).
+	 * @param int $total_steps Total steps.
+	 * @return array Template with subject, heading, body, button_text.
+	 */
+	private function get_email_template( $step, $total_steps ) {
+		$settings = $this->get_settings();
+
+		// Map step number to template key.
+		$step_keys = array(
+			1 => 'initial',
+			2 => 'followup_1',
+			3 => 'followup_2',
+			4 => 'followup_3',
+		);
+
+		$template_key = $step_keys[ $step ] ?? 'initial';
+
+		// Get custom templates from new Pro UI.
+		$templates = get_option( 'trustie_review_templates', array() );
+
+		// Default templates.
+		$defaults = array(
+			'initial' => array(
+				'subject'     => __( 'How was your order from {site_title}?', 'trustie' ),
+				'heading'     => __( "We'd love your feedback!", 'trustie' ),
+				'body'        => __( "Hi {customer_name},\n\nWe hope you're enjoying your recent order! We'd really appreciate it if you could take a moment to leave a review.\n\nYour feedback helps other customers and helps us improve.", 'trustie' ),
+				'button_text' => __( 'Leave a Review', 'trustie' ),
+			),
+			'followup_1' => array(
+				'subject'     => __( 'Quick reminder: We\'d love to hear from you!', 'trustie' ),
+				'heading'     => __( 'How was your order?', 'trustie' ),
+				'body'        => __( "Hi {customer_name},\n\nJust a friendly reminder - we'd love to hear what you think about your recent order.\n\nIt only takes a minute and really helps us and other customers!", 'trustie' ),
+				'button_text' => __( 'Write a Review', 'trustie' ),
+			),
+			'followup_2' => array(
+				'subject'     => __( 'Your opinion matters to us', 'trustie' ),
+				'heading'     => __( 'We value your feedback', 'trustie' ),
+				'body'        => __( "Hi {customer_name},\n\nWe noticed you haven't had a chance to review your recent purchase yet.\n\nYour honest feedback helps us improve and helps others make informed decisions.", 'trustie' ),
+				'button_text' => __( 'Share Your Experience', 'trustie' ),
+			),
+			'followup_3' => array(
+				'subject'     => __( 'Last chance to share your thoughts', 'trustie' ),
+				'heading'     => __( 'One more reminder', 'trustie' ),
+				'body'        => __( "Hi {customer_name},\n\nThis is our final reminder about reviewing your order. We won't ask again after this!\n\nIf you have a moment, we'd really appreciate hearing about your experience.", 'trustie' ),
+				'button_text' => __( 'Leave Feedback', 'trustie' ),
+			),
+		);
+
+		// Merge saved template with defaults.
+		$template = wp_parse_args( $templates[ $template_key ] ?? array(), $defaults[ $template_key ] ?? $defaults['initial'] );
+
+		// For Free version or step 1, also check legacy settings.
+		if ( 1 === $step && empty( $templates['initial'] ) ) {
+			$template['subject'] = $settings['email_subject'] ?? $template['subject'];
+			$template['heading'] = $settings['email_heading'] ?? $template['heading'];
+			$template['body']    = $settings['email_body'] ?? $template['body'];
+		}
+
+		return $template;
+	}
+
+	/**
+	 * Get email HTML using Brand Hub template.
+	 *
+	 * @param WC_Order $order           Order object.
+	 * @param array    $products        Products array.
+	 * @param string   $heading         Email heading.
+	 * @param string   $body            Email body.
+	 * @param string   $button_text     Button text.
+	 * @param string   $unsubscribe_url Unsubscribe URL.
+	 * @return string Email HTML.
+	 */
+	private function get_email_html( $order, $products, $heading, $body, $button_text, $unsubscribe_url = '' ) {
+		// Get styles from Brand Hub.
+		$styles = $this->get_email_styles();
+
+		// Build the email content (body section).
+		ob_start();
+		?>
+		<h2 style="margin: 0 0 20px; color: <?php echo esc_attr( $styles['text_color'] ); ?>; font-size: 22px;">
+			<?php echo esc_html( $heading ); ?>
+		</h2>
+		<div style="color: <?php echo esc_attr( $styles['text_color'] ); ?>; font-size: 16px; line-height: 1.6; margin-bottom: 30px;">
+			<?php echo nl2br( esc_html( $body ) ); ?>
+		</div>
+
+		<!-- Products -->
+		<?php foreach ( $products as $product ) : ?>
+			<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom: 20px; background: <?php echo esc_attr( $styles['surface_color'] ); ?>; border-radius: 8px;">
+				<tr>
+					<td width="80" style="padding: 15px;">
+						<?php if ( ! empty( $product['image'] ) ) : ?>
+							<img src="<?php echo esc_url( $product['image'] ); ?>" alt="" width="60" height="60" style="border-radius: 6px; object-fit: cover;">
+						<?php endif; ?>
+					</td>
+					<td style="padding: 15px 15px 15px 0;">
+						<div style="font-weight: 600; color: <?php echo esc_attr( $styles['text_color'] ); ?>; margin-bottom: 8px;">
+							<?php echo esc_html( $product['name'] ); ?>
+						</div>
+						<a href="<?php echo esc_url( $product['url'] ); ?>"
+						   style="display: inline-block; background-color: <?php echo esc_attr( $styles['primary_color'] ); ?>; color: <?php echo esc_attr( $styles['button_text'] ); ?>; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-size: 14px; font-weight: 500;">
+							<?php echo esc_html( $button_text ); ?>
+						</a>
+					</td>
+				</tr>
+			</table>
+		<?php endforeach; ?>
+
+		<!-- Stars decoration -->
+		<div style="text-align: center; margin-top: 30px; color: <?php echo esc_attr( $styles['star_color'] ); ?>; font-size: 28px; letter-spacing: 4px;">
+			&#9733;&#9733;&#9733;&#9733;&#9733;
+		</div>
+
+		<?php if ( $unsubscribe_url ) : ?>
+			<div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid <?php echo esc_attr( $styles['border_color'] ); ?>;">
+				<a href="<?php echo esc_url( $unsubscribe_url ); ?>" style="color: <?php echo esc_attr( $styles['footer_text'] ); ?>; font-size: 11px; text-decoration: underline;">
+					<?php esc_html_e( 'Unsubscribe from review requests', 'trustie' ); ?>
+				</a>
+			</div>
+		<?php endif; ?>
+		<?php
+		$content = ob_get_clean();
+
+		// Wrap with Brand Hub template if available.
+		return $this->wrap_email_template( $content );
+	}
+
+	/**
+	 * Wrap email content with Brand Hub header/footer template.
+	 *
+	 * @param string $content Email body content.
+	 * @return string Complete email HTML.
+	 */
+	private function wrap_email_template( $content ) {
+		// Use Brand Hub's unified wrap_document() if available.
+		if ( class_exists( 'Tracksies_Brand_Hub' ) ) {
+			return Tracksies_Brand_Hub::get_instance()->wrap_document( $content, 'email' );
+		}
+
+		// Fallback: simple template without Brand Hub.
+		$styles = $this->get_email_styles();
+
+		ob_start();
+		?>
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; font-family: <?php echo esc_attr( $styles['font_body'] ); ?>; background-color: <?php echo esc_attr( $styles['surface_color'] ); ?>;">
+	<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: <?php echo esc_attr( $styles['surface_color'] ); ?>;">
+		<tr>
+			<td align="center" style="padding: 40px 20px;">
+				<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+					<!-- Simple Header -->
+					<tr>
+						<td style="background-color: <?php echo esc_attr( $styles['header_bg'] ); ?>; padding: 25px; text-align: center;">
+							<h1 style="margin: 0; color: <?php echo esc_attr( $styles['header_text'] ); ?>; font-size: 20px;">
+								<?php echo esc_html( get_bloginfo( 'name' ) ); ?>
+							</h1>
+						</td>
+					</tr>
+					<!-- Content -->
+					<tr>
+						<td style="padding: 40px 30px;">
+							<?php echo wp_kses_post( $content ); ?>
+						</td>
+					</tr>
+					<!-- Simple Footer -->
+					<tr>
+						<td style="padding: 20px 30px; background-color: <?php echo esc_attr( $styles['footer_bg'] ); ?>; text-align: center; border-top: 1px solid <?php echo esc_attr( $styles['border_color'] ); ?>;">
+							<p style="margin: 0; color: <?php echo esc_attr( $styles['footer_text'] ); ?>; font-size: 13px;">
+								<?php echo esc_html( get_bloginfo( 'name' ) ); ?>
+							</p>
+						</td>
+					</tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+</body>
+</html>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Add email class to WooCommerce.
+	 *
+	 * @param array $email_classes Email classes.
+	 * @return array Modified email classes.
+	 */
+	public function add_email_class( $email_classes ) {
+		// For now, we handle emails directly rather than via WC email class.
+		// This can be expanded later.
+		return $email_classes;
+	}
+
+	/**
+	 * Send a test email.
+	 *
+	 * @param string $to Email address.
+	 * @return bool Success.
+	 */
+	public function send_test_email( $to ) {
+		$settings = $this->get_settings();
+
+		// Create mock data.
+		$products = array(
+			array(
+				'name'  => __( 'Sample Product', 'trustie' ),
+				'url'   => home_url( '/#reviews' ),
+				'image' => '',
+			),
+		);
+
+		$replacements = array(
+			'{site_title}'     => get_bloginfo( 'name' ),
+			'{customer_name}'  => __( 'Customer', 'trustie' ),
+			'{order_number}'   => '12345',
+		);
+
+		$subject = strtr( $settings['email_subject'], $replacements );
+		$heading = strtr( $settings['email_heading'], $replacements );
+		$body    = strtr( $settings['email_body'], $replacements );
+
+		$email_html = $this->get_email_html( null, $products, $heading, $body, $settings['button_text'] );
+
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+
+		$sent = wp_mail( $to, '[TEST] ' . $subject, $email_html, $headers );
+
+		if ( $sent ) {
+			Tracksies_Debug::info( 'trustie', 'Test review request email sent to ' . $to );
+		} else {
+			Tracksies_Debug::error( 'trustie', 'Test email to ' . $to . ' failed to send — check your SMTP settings' );
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Send site review request (non-product).
+	 *
+	 * Used by Pipeline and other integrations to request general testimonials.
+	 *
+	 * @param string $email   Customer email address.
+	 * @param array  $context Context data (source, project_id, title, etc).
+	 */
+	public function send_site_review_request( $email, $context = array() ) {
+		if ( empty( $email ) || ! is_email( $email ) ) {
+			return;
+		}
+
+		$styles = $this->get_email_styles();
+		$site_name = get_bloginfo( 'name' );
+		$customer_name = isset( $context['customer_name'] ) ? $context['customer_name'] : '';
+		$project_title = isset( $context['title'] ) ? $context['title'] : '';
+
+		// Email subject and content.
+		$subject = sprintf(
+			/* translators: %s: Site name */
+			__( 'How was your experience with %s?', 'trustie' ),
+			$site_name
+		);
+
+		$heading = __( 'We\'d love your feedback!', 'trustie' );
+
+		$body = sprintf(
+			/* translators: %s: Customer name or 'there' */
+			__( "Hi %s,\n\nWe hope you had a great experience working with us", 'trustie' ),
+			$customer_name ? $customer_name : __( 'there', 'trustie' )
+		);
+
+		if ( $project_title ) {
+			$body .= ' ' . sprintf(
+				/* translators: %s: Project title */
+				__( 'on %s', 'trustie' ),
+				$project_title
+			);
+		}
+
+		$body .= ".\n\n" . __( "We'd really appreciate it if you could take a moment to share your thoughts. Your feedback helps us improve and helps others find quality services.", 'trustie' );
+
+		$review_url = $this->get_site_review_url();
+		$button_text = __( 'Leave a Review', 'trustie' );
+
+		// Build email content.
+		ob_start();
+		?>
+		<h2 style="margin: 0 0 20px; color: <?php echo esc_attr( $styles['text_color'] ); ?>; font-size: 22px;">
+			<?php echo esc_html( $heading ); ?>
+		</h2>
+		<div style="color: <?php echo esc_attr( $styles['text_color'] ); ?>; font-size: 16px; line-height: 1.6; margin-bottom: 30px;">
+			<?php echo nl2br( esc_html( $body ) ); ?>
+		</div>
+
+		<!-- CTA Button -->
+		<div style="text-align: center; margin: 30px 0;">
+			<a href="<?php echo esc_url( $review_url ); ?>"
+			   style="display: inline-block; background-color: <?php echo esc_attr( $styles['primary_color'] ); ?>; color: <?php echo esc_attr( $styles['button_text'] ); ?>; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 600;">
+				<?php echo esc_html( $button_text ); ?>
+			</a>
+		</div>
+
+		<!-- Stars decoration -->
+		<div style="text-align: center; margin-top: 30px; color: <?php echo esc_attr( $styles['star_color'] ); ?>; font-size: 28px; letter-spacing: 4px;">
+			&#9733;&#9733;&#9733;&#9733;&#9733;
+		</div>
+		<?php
+		$content = ob_get_clean();
+
+		// Wrap with Brand Hub template.
+		$email_html = $this->wrap_email_template( $content );
+
+		// Send email.
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+		$sent = wp_mail( $email, $subject, $email_html, $headers );
+
+		if ( $sent ) {
+			Tracksies_Debug::info( 'trustie', 'Site review request email sent to ' . $email, array( 'source' => $context['source'] ?? '' ) );
+
+			/**
+			 * Fires after site review request email is sent.
+			 *
+			 * @param string $email   Customer email.
+			 * @param array  $context Context data.
+			 */
+			do_action( 'trustie_site_review_request_sent', $email, $context );
+		} else {
+			Tracksies_Debug::error( 'trustie', 'Site review request email to ' . $email . ' failed to send — check your SMTP settings' );
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Get site review URL.
+	 *
+	 * Returns the URL where customers can leave a testimonial.
+	 * Checks testimonial form page first, then falls back to filter/default.
+	 *
+	 * @return string Review URL.
+	 */
+	private function get_site_review_url() {
+		// Check for testimonial form page setting first.
+		$testimonial_settings = get_option( 'trustie_testimonial_settings', array() );
+		if ( ! empty( $testimonial_settings['form_page'] ) ) {
+			$page_url = get_permalink( $testimonial_settings['form_page'] );
+			if ( $page_url ) {
+				return $page_url;
+			}
+		}
+
+		// Fall back to general settings.
+		$settings = get_option( 'trustie_settings', array() );
+		$review_url = isset( $settings['site_review_url'] ) ? $settings['site_review_url'] : '';
+
+		if ( empty( $review_url ) ) {
+			// Default to homepage with testimonials hash.
+			$review_url = home_url( '/#testimonials' );
+		}
+
+		/**
+		 * Filter the site review URL.
+		 *
+		 * @param string $review_url Default review URL.
+		 */
+		return apply_filters( 'trustie_site_review_url', $review_url );
+	}
+
+	/**
+	 * Get email queue stats.
+	 *
+	 * @return array Stats array with pending, sent, cancelled counts.
+	 */
+	public function get_stats() {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return array(
+				'pending'   => 0,
+				'sent'      => 0,
+				'cancelled' => 0,
+				'sequences' => $this->sequences_enabled(),
+			);
+		}
+
+		global $wpdb;
+
+		// Use direct SQL for HPOS compatibility (meta_query not supported in wc_get_orders on HPOS).
+		$hpos = class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
+
+		if ( $hpos ) {
+			$orders_table = $wpdb->prefix . 'wc_orders';
+			$meta_table   = $wpdb->prefix . 'wc_orders_meta';
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			$pending = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$orders_table} o
+				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent' AND m.meta_value = '0'
+				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'"
+			);
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			$sent = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$orders_table} o
+				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent' AND m.meta_value = '1'
+				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'
+				AND NOT EXISTS (SELECT 1 FROM {$meta_table} m2 WHERE m2.order_id = o.id AND m2.meta_key = '_trustie_review_request_cancelled')"
+			);
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			$cancelled = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$orders_table} o
+				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_cancelled'
+				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'"
+			);
+		} else {
+			// Legacy post meta storage.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			$pending = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent' AND pm.meta_value = '0'
+				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'"
+			);
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			$sent = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent' AND pm.meta_value = '1'
+				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'
+				AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm2 WHERE pm2.post_id = p.ID AND pm2.meta_key = '_trustie_review_request_cancelled')"
+			);
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			$cancelled = (int) $wpdb->get_var(
+				"SELECT COUNT(*) FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_cancelled'
+				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'"
+			);
+		}
+
+		return array(
+			'pending'   => $pending,
+			'sent'      => $sent,
+			'cancelled' => $cancelled,
+			'sequences' => $this->sequences_enabled(),
+		);
+	}
+
+	/**
+	 * Get pending emails list.
+	 *
+	 * @param int $limit  Number of results.
+	 * @param int $offset Offset for pagination.
+	 * @return array Array of order objects with email data.
+	 */
+	public function get_pending_emails( $limit = 20, $offset = 0 ) {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return array();
+		}
+
+		$orders = wc_get_orders( array(
+			'limit'        => $limit,
+			'offset'       => $offset,
+			'status'       => 'completed',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
+			'meta_key'     => '_trustie_review_request_sent',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
+			'meta_value'   => '0',
+			'meta_compare' => '=',
+			'orderby'      => 'date',
+			'order'        => 'DESC',
+		) );
+
+		$emails = array();
+		foreach ( $orders as $order ) {
+			$emails[] = (object) array(
+				'order_id'       => $order->get_id(),
+				'customer_email' => $order->get_billing_email(),
+				'send_at'        => $order->get_meta( '_trustie_review_request_due' ),
+				'status'         => 'pending',
+			);
+		}
+
+		return $emails;
+	}
+
+	/**
+	 * Get sent emails list.
+	 *
+	 * @param int $limit  Number of results.
+	 * @param int $offset Offset for pagination.
+	 * @return array Array of order objects with email data.
+	 */
+	public function get_sent_emails( $limit = 20, $offset = 0 ) {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return array();
+		}
+
+		$orders = wc_get_orders( array(
+			'limit'        => $limit,
+			'offset'       => $offset,
+			'status'       => 'completed',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
+			'meta_key'     => '_trustie_review_request_sent',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
+			'meta_value'   => '1',
+			'meta_compare' => '=',
+			'orderby'      => 'date',
+			'order'        => 'DESC',
+		) );
+
+		$emails = array();
+		foreach ( $orders as $order ) {
+			$emails[] = (object) array(
+				'order_id'       => $order->get_id(),
+				'customer_email' => $order->get_billing_email(),
+				'sent_at'        => $order->get_meta( '_trustie_review_request_sent_at' ),
+				'status'         => 'sent',
+			);
+		}
+
+		return $emails;
+	}
+
+	/**
+	 * Cancel a pending email.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool Success.
+	 */
+	public function cancel_email( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return false;
+		}
+
+		// Mark as sent to prevent sending.
+		$order->update_meta_data( '_trustie_review_request_sent', '1' );
+		$order->update_meta_data( '_trustie_review_request_cancelled', current_time( 'mysql' ) );
+		$order->update_meta_data( '_trustie_review_request_cancel_reason', 'Manually cancelled' );
+		$order->save();
+
+		return true;
+	}
+
+	/**
+	 * Send email immediately for an order.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool Success.
+	 */
+	public function send_email_now( $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return false;
+		}
+
+		// Check if not already sent.
+		if ( $order->get_meta( '_trustie_review_request_sent' ) ) {
+			return false;
+		}
+
+		// Send the email.
+		$this->send_review_request( $order );
+
+		// Mark as sent.
+		$order->update_meta_data( '_trustie_review_request_sent', '1' );
+		$order->update_meta_data( '_trustie_review_request_sent_at', current_time( 'mysql' ) );
+		$order->save();
+
+		return true;
+	}
+
+	/**
+	 * Clean up old sent records.
+	 *
+	 * Clears the sent_at meta from orders older than X days.
+	 *
+	 * @param int $days Number of days to retain.
+	 * @return int Number of cleaned records.
+	 */
+	public function cleanup_old_records( $days = 30 ) {
+		if ( ! class_exists( 'WooCommerce' ) || $days <= 0 ) {
+			return 0;
+		}
+
+		$cutoff_date = gmdate( 'Y-m-d H:i:s', strtotime( "-{$days} days" ) );
+
+		$orders = wc_get_orders( array(
+			'limit'        => 100,
+			'status'       => 'completed',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
+			'meta_key'     => '_trustie_review_request_sent',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
+			'meta_value'   => '1',
+			'meta_compare' => '=',
+			'date_created' => '<' . strtotime( "-{$days} days" ),
+		) );
+
+		$cleaned = 0;
+		foreach ( $orders as $order ) {
+			$sent_at = $order->get_meta( '_trustie_review_request_sent_at' );
+			if ( $sent_at && strtotime( $sent_at ) < strtotime( $cutoff_date ) ) {
+				$order->delete_meta_data( '_trustie_review_request_due' );
+				$order->delete_meta_data( '_trustie_review_request_sent' );
+				$order->delete_meta_data( '_trustie_review_request_sent_at' );
+				$order->delete_meta_data( '_trustie_review_request_cancelled' );
+				$order->save();
+				$cleaned++;
+			}
+		}
+
+		return $cleaned;
+	}
+}
+
+/**
+ * Send review request for an order.
+ *
+ * @param WC_Order $order Order object.
+ */
+if ( ! function_exists( 'trustie_send_request' ) ) {
+	function trustie_send_request( $order ) {
+		Trustie_Requests::get_instance()->send_review_request( $order );
+	}
+}
+
+/**
+ * Alias for Tracksies HQ integration.
+ *
+ * @param WC_Order $order Order object.
+ */
+if ( ! function_exists( 'tracksies_reviews_send_request' ) ) {
+	function tracksies_reviews_send_request( $order ) {
+		trustie_send_request( $order );
+	}
+}
+
+/**
+ * Send site review request (non-product).
+ *
+ * @param string $email   Customer email.
+ * @param array  $context Optional context data.
+ * @return bool Success.
+ */
+if ( ! function_exists( 'trustie_send_site_review_request' ) ) {
+	function trustie_send_site_review_request( $email, $context = array() ) {
+		return Trustie_Requests::get_instance()->send_site_review_request( $email, $context );
+	}
+}

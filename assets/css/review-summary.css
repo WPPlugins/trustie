@@ -1,0 +1,294 @@
+/**
+ * Trustie Review Summary & Metrics Styles
+ *
+ * Metric bar visualizations for [trustie_review_summary],
+ * [trustie_star_summary], and [trustie_review_metrics] shortcodes.
+ * Uses Brand Hub CSS variables for consistent theming.
+ *
+ * Star summary reuses .tracksies-reviews-summary from reviews-page.css.
+ *
+ * @package Trustie_Pro
+ * @since 1.3.0
+ */
+
+/* ==========================================================================
+   Wrapper
+   ========================================================================== */
+
+.trustie-review-summary-wrap {
+	width: 100%;
+}
+
+.trustie-review-summary-wrap .tracksies-reviews-summary {
+	margin-bottom: 24px;
+}
+
+/* ==========================================================================
+   Metrics Container
+   ========================================================================== */
+
+.trustie-review-metrics {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: 24px;
+	background: var(--tracksies-color-surface, #fff);
+	border: 1px solid var(--tracksies-color-border, #e0e0e0);
+	border-radius: var(--tracksies-radius-large, 12px);
+}
+
+/* ==========================================================================
+   Individual Metric
+   ========================================================================== */
+
+.trustie-metric {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.trustie-metric + .trustie-metric {
+	padding-top: 16px;
+	border-top: 1px solid var(--tracksies-color-border, #e0e0e0);
+}
+
+.trustie-metric__label {
+	font-size: var(--tracksies-font-size-base, 14px);
+	font-weight: 600;
+	color: var(--tracksies-color-text, #1a1a1a);
+}
+
+/* ==========================================================================
+   Bar Base
+   ========================================================================== */
+
+.trustie-metric__bar {
+	height: 28px;
+	border-radius: var(--tracksies-radius-pill, 9999px);
+	overflow: hidden;
+	background: var(--tracksies-color-background, #f5f5f5);
+}
+
+/* ==========================================================================
+   Segmented Bar (select/radio)
+   ========================================================================== */
+
+.trustie-metric__bar--segmented {
+	display: flex;
+	gap: 2px;
+}
+
+.trustie-metric__segment {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 4px;
+	transition: width 0.3s ease;
+}
+
+.trustie-metric__segment-label {
+	font-size: 11px;
+	font-weight: 600;
+	color: #fff;
+	white-space: nowrap;
+	text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* Segment colors — uses primary with hue shifts */
+.trustie-metric__segment:nth-child(1) { background: var(--tracksies-color-primary, #3b82f6); }
+.trustie-metric__segment:nth-child(2) { background: color-mix(in srgb, var(--tracksies-color-primary, #3b82f6) 75%, var(--tracksies-color-secondary, #6366f1)); }
+.trustie-metric__segment:nth-child(3) { background: var(--tracksies-color-secondary, #6366f1); }
+.trustie-metric__segment:nth-child(4) { background: color-mix(in srgb, var(--tracksies-color-secondary, #6366f1) 75%, var(--tracksies-color-accent, #8b5cf6)); }
+.trustie-metric__segment:nth-child(5) { background: var(--tracksies-color-accent, #8b5cf6); }
+.trustie-metric__segment:nth-child(n+6) { background: var(--tracksies-color-text-light, #94a3b8); }
+
+/* Legend */
+.trustie-metric__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	margin-top: 4px;
+}
+
+.trustie-metric__legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--tracksies-font-size-small, 13px);
+	color: var(--tracksies-color-text, #1a1a1a);
+}
+
+.trustie-metric__legend-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	flex-shrink: 0;
+}
+
+/* Swatch colors match segments */
+.trustie-metric__legend-swatch[data-index="0"] { background: var(--tracksies-color-primary, #3b82f6); }
+.trustie-metric__legend-swatch[data-index="1"] { background: color-mix(in srgb, var(--tracksies-color-primary, #3b82f6) 75%, var(--tracksies-color-secondary, #6366f1)); }
+.trustie-metric__legend-swatch[data-index="2"] { background: var(--tracksies-color-secondary, #6366f1); }
+.trustie-metric__legend-swatch[data-index="3"] { background: color-mix(in srgb, var(--tracksies-color-secondary, #6366f1) 75%, var(--tracksies-color-accent, #8b5cf6)); }
+.trustie-metric__legend-swatch[data-index="4"] { background: var(--tracksies-color-accent, #8b5cf6); }
+.trustie-metric__legend-swatch[data-index]:not([data-index="0"]):not([data-index="1"]):not([data-index="2"]):not([data-index="3"]):not([data-index="4"]) {
+	background: var(--tracksies-color-text-light, #94a3b8);
+}
+
+.trustie-metric__legend-pct {
+	color: var(--tracksies-color-text-light, #666);
+	font-size: 12px;
+}
+
+/* ==========================================================================
+   Yes/No Bar
+   ========================================================================== */
+
+.trustie-metric__bar--yesno {
+	display: flex;
+	gap: 2px;
+}
+
+.trustie-metric__segment--yes {
+	background: var(--tracksies-color-primary, var(--tracksies-color-success, #22c55e));
+}
+
+.trustie-metric__segment--no {
+	background: var(--tracksies-color-text-light, #94a3b8);
+}
+
+.trustie-metric__legend-swatch--yes {
+	background: var(--tracksies-color-primary, var(--tracksies-color-success, #22c55e));
+}
+
+.trustie-metric__legend-swatch--no {
+	background: var(--tracksies-color-text-light, #94a3b8);
+}
+
+/* ==========================================================================
+   Rating/Scale Average Bar
+   ========================================================================== */
+
+.trustie-metric__rating,
+.trustie-metric__scale {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.trustie-metric__average-value {
+	font-size: 20px;
+	font-weight: 700;
+	color: var(--tracksies-color-text, #1a1a1a);
+	min-width: 48px;
+	line-height: 1;
+}
+
+.trustie-metric__average-max {
+	font-size: 13px;
+	font-weight: 400;
+	color: var(--tracksies-color-text-light, #666);
+}
+
+.trustie-metric__bar--average {
+	flex: 1;
+	min-width: 120px;
+}
+
+.trustie-metric__average-fill {
+	height: 100%;
+	background: var(--tracksies-rating-star-color, var(--tracksies-color-primary, #FFB800));
+	border-radius: var(--tracksies-radius-pill, 9999px);
+	transition: width 0.3s ease;
+}
+
+.trustie-metric__average-stars {
+	font-size: 14px;
+	color: var(--tracksies-rating-star-color, #FFB800);
+}
+
+.trustie-metric__average-stars .fa-regular {
+	color: var(--tracksies-rating-star-empty, #E0E0E0);
+}
+
+/* ==========================================================================
+   Checkbox Per-Option Bars
+   ========================================================================== */
+
+.trustie-metric__checkbox {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.trustie-metric__checkbox-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.trustie-metric__checkbox-label {
+	min-width: 100px;
+	font-size: var(--tracksies-font-size-small, 13px);
+	color: var(--tracksies-color-text, #333);
+	text-align: right;
+}
+
+.trustie-metric__bar--checkbox {
+	flex: 1;
+	height: 20px;
+}
+
+.trustie-metric__checkbox-pct {
+	min-width: 36px;
+	font-size: var(--tracksies-font-size-small, 13px);
+	color: var(--tracksies-color-text-light, #666);
+	text-align: right;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 768px) {
+	.trustie-review-metrics {
+		padding: 16px;
+	}
+
+	.trustie-metric__rating,
+	.trustie-metric__scale {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.trustie-metric__bar--average {
+		width: 100%;
+		min-width: unset;
+	}
+
+	.trustie-metric__checkbox-label {
+		min-width: 70px;
+		font-size: 12px;
+	}
+
+	.trustie-metric__legend {
+		gap: 6px 12px;
+	}
+}
+
+@media (max-width: 480px) {
+	.trustie-metric__bar {
+		height: 24px;
+	}
+
+	.trustie-metric__segment-label {
+		font-size: 10px;
+	}
+
+	.trustie-metric__average-value {
+		font-size: 18px;
+	}
+}
