@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.8
+ * Version: 1.1.9
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -64,7 +64,7 @@ if ( $trustie_free_blocked ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.8' );
+	define( 'TRUSTIE_VERSION', '1.1.9' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -208,8 +208,27 @@ function appsero_init_tracker_trustie() {
 
 	$client = new Appsero\Client( '0caaf649-5f48-45e4-bb70-7c28c4984aab', 'Trustie Free', __FILE__ );
 
-	// Active insights
-	$client->insights()->init();
+	// Active insights — limited to environment data only.
+	$client->insights()
+		->notice( sprintf(
+			/* translators: %s: plugin name */
+			__( 'Help improve %s by sharing basic environment info (WordPress version, PHP version, active theme). No personal data is collected.', 'trustie' ),
+			'<strong>Trustie</strong>'
+		) )
+		->init();
+
+	// Strip tracking data down to environment essentials only.
+	add_filter( 'trustie_tracker_data', function ( $data ) {
+		return array(
+			'url'              => $data['url'] ?? '',
+			'hash'             => $data['hash'] ?? '',
+			'server'           => $data['server'] ?? array(),
+			'wp'               => $data['wp'] ?? array(),
+			'project_version'  => $data['project_version'] ?? '',
+			'tracking_skipped' => $data['tracking_skipped'] ?? false,
+			'is_local'         => $data['is_local'] ?? false,
+		);
+	} );
 
 }
 
