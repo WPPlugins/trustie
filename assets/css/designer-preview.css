@@ -31,14 +31,14 @@ body {
 .preview-stars .fa-star-half-stroke { color: var(--tracksies-rating-star-empty, #e5e7eb); }
 .preview-btn {
 	display: inline-block; padding: 10px 20px;
-	background: var(--tracksies-color-primary, #3b82f6); color: #fff;
+	background: var(--tracksies-color-primary, #332927); color: #fff;
 	border-radius: var(--tracksies-radius-small, 6px);
 	text-decoration: none; font-weight: 500;
 }
 .preview-btn:hover { opacity: 0.9; }
 .preview-avatar {
 	width: 48px; height: 48px; border-radius: 50%;
-	background: var(--tracksies-color-primary, #3b82f6); color: #fff;
+	background: var(--tracksies-color-primary, #332927); color: #fff;
 	display: flex; align-items: center; justify-content: center;
 	font-weight: 600; font-size: 18px; overflow: hidden;
 }

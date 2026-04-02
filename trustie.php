@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.7
+ * Version: 1.1.8
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -64,7 +64,7 @@ if ( $trustie_free_blocked ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.7' );
+	define( 'TRUSTIE_VERSION', '1.1.8' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -268,16 +268,12 @@ function trustie_activate() {
 			'star_empty_color' => '#E0E0E0',
 			'star_size'        => 16,
 			'show_count'       => true,
-			'primary_color'    => '#0073aa',
+			'primary_color'    => '#332927',
 		) );
 	}
 
-	// Register rewrite rules and flush on activation.
-	// This ensures /reviews/ endpoint works immediately without manual flush.
-	if ( ! class_exists( 'WooCommerce' ) ) {
-		add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
-		flush_rewrite_rules();
-	}
+	// Flush rewrite rules on activation so any new rules take effect.
+	flush_rewrite_rules();
 }
 register_activation_hook( __FILE__, 'trustie_activate' );
 
@@ -289,6 +285,9 @@ function trustie_deactivate() {
 	if ( $timestamp ) {
 		wp_unschedule_event( $timestamp, 'trustie_send_requests' );
 	}
+
+	// Clean up rewrite rules so /reviews/ doesn't persist after deactivation.
+	flush_rewrite_rules();
 }
 register_deactivation_hook( __FILE__, 'trustie_deactivate' );
 
@@ -307,7 +306,7 @@ function trustie_get_settings() {
 		'star_empty_color'        => '#E0E0E0',
 		'star_size'               => 16,
 		'show_count'              => true,
-		'primary_color'           => '#0073aa',
+		'primary_color'           => '#332927',
 		'auto_approve_threshold'  => 4,
 		'floating_widget_enabled' => true,
 		'enable_shadows'          => true,

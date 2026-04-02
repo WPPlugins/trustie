@@ -156,7 +156,7 @@ class Trustie_Reviews_Page {
 
 		// Get Brand Hub colors.
 		$settings   = trustie_get_settings();
-		$primary    = $settings['primary_color'] ?? '#0073aa';
+		$primary    = $settings['primary_color'] ?? '#332927';
 		$star_color = $settings['star_color'] ?? '#FFB800';
 
 		wp_localize_script( 'trustie-reviews-page', 'trustieReviewsPage', array(
@@ -184,7 +184,7 @@ class Trustie_Reviews_Page {
 	private function render_page( $atts ) {
 		$settings   = trustie_get_settings();
 		$star_color = $settings['star_color'] ?? '#FFB800';
-		$primary    = $settings['primary_color'] ?? '#0073aa';
+		$primary    = $settings['primary_color'] ?? '#332927';
 		$is_tabbed  = 'tabbed' === $atts['layout'];
 
 		// Get initial stats.
@@ -947,9 +947,17 @@ class Trustie_Reviews_Page {
 			$sources['testimonial'] = $all_sources['testimonial'];
 		}
 
-		// Google reviews.
+		// Google reviews — only show tab if feature is enabled AND a Place ID is configured.
 		if ( class_exists( 'Trustie_Google' ) && $this->is_feature_enabled( 'google_reviews' ) ) {
-			$sources['google'] = $all_sources['google'];
+			$place_id = Tracksies_Helpers::get_setting( 'google_place_id' );
+			if ( empty( $place_id ) ) {
+				// Fall back to trustie_settings (standalone Free without HQ).
+				$trustie_settings = get_option( 'trustie_settings', array() );
+				$place_id = $trustie_settings['google_place_id'] ?? '';
+			}
+			if ( ! empty( $place_id ) ) {
+				$sources['google'] = $all_sources['google'];
+			}
 		}
 
 		return $sources;

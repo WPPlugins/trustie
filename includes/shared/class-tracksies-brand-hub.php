@@ -98,7 +98,7 @@ class Tracksies_Brand_Hub {
 
 		// Colours - comprehensive palette.
 		'colours' => array(
-			'primary'         => '#3E7CB1', // Woo blue.
+			'primary'         => '#332927', // Dark charcoal — matches text colour for a premium feel.
 			'secondary'       => '#2AA9A9', // Linksie teal.
 			'accent'          => '#deb6d8', // Packsie pink.
 			'stars'           => '#F4AF30', // Trustie gold.
@@ -112,7 +112,7 @@ class Tracksies_Brand_Hub {
 			'button_primary_text'   => '#ffffff',
 			'button_secondary_text' => '#ffffff',
 			// Header/Footer.
-			'header_bg'       => '#3E7CB1', // Woo blue.
+			'header_bg'       => '#332927', // Dark charcoal.
 			'header_text'     => '#ffffff',
 			'footer_bg'       => '#F1F2F2',
 			'footer_text'     => '#332927',
@@ -3052,7 +3052,7 @@ class Tracksies_Brand_Hub {
 				.preview-btn {
 					display: inline-block;
 					padding: 10px 20px;
-					background: var(--tracksies-color-primary, #3b82f6);
+					background: var(--tracksies-color-primary, #332927);
 					color: #fff;
 					border-radius: var(--tracksies-radius-small, 6px);
 					text-decoration: none;
@@ -3064,7 +3064,7 @@ class Tracksies_Brand_Hub {
 					width: 48px;
 					height: 48px;
 					border-radius: 50%;
-					background: var(--tracksies-color-primary, #3b82f6);
+					background: var(--tracksies-color-primary, #332927);
 					color: #fff;
 					display: flex;
 					align-items: center;

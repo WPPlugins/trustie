@@ -250,7 +250,7 @@ class Trustie_Settings {
 			'trustie_appearance',
 			array(
 				'label_for'   => 'primary_color',
-				'default'     => '#0073aa',
+				'default'     => '#332927',
 				'description' => __( 'Used for buttons and links.', 'trustie' ),
 			)
 		);
@@ -339,7 +339,7 @@ class Trustie_Settings {
 
 		$sanitized['primary_color'] = isset( $input['primary_color'] )
 			? sanitize_hex_color( $input['primary_color'] )
-			: '#0073aa';
+			: '#332927';
 
 		$sanitized['show_count'] = ! empty( $input['show_count'] );
 
@@ -760,8 +760,8 @@ class Trustie_Settings {
 	 */
 	private function render_default_preview( $settings ) {
 		$colours = isset( $settings['colours'] ) ? $settings['colours'] : array();
-		$primary = ! empty( $colours['primary'] ) ? $colours['primary'] : '#3b82f6';
-		$stars   = ! empty( $colours['stars'] ) ? $colours['stars'] : '#f59e0b';
+		$primary = ! empty( $colours['primary'] ) ? $colours['primary'] : '#332927';
+		$stars   = ! empty( $colours['stars'] ) ? $colours['stars'] : '#F4AF30';
 		$surface = ! empty( $colours['surface'] ) ? $colours['surface'] : '#ffffff';
 		$border  = ! empty( $colours['border'] ) ? $colours['border'] : '#e5e7eb';
 		$text    = ! empty( $colours['text'] ) ? $colours['text'] : '#1f2937';

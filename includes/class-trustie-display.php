@@ -1759,6 +1759,11 @@ class Trustie_Display {
 	 * Register /reviews/ rewrite endpoint for standalone use (no WooCommerce).
 	 */
 	public function register_reviews_endpoint() {
+		// Don't register if a real page with slug 'reviews' exists.
+		$existing = get_page_by_path( 'reviews' );
+		if ( $existing ) {
+			return;
+		}
 		add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
 	}
 

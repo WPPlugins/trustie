@@ -250,7 +250,7 @@
 }
 
 .trustie-widget__rating {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 	font-size: 14px;
 	display: flex;
 	gap: 2px;
@@ -500,7 +500,7 @@
 
 .trustie-widget__form-group input:focus-visible,
 .trustie-widget__form-group textarea:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -537,7 +537,7 @@
 .trustie-widget__star-rating label:hover,
 .trustie-widget__star-rating label:hover ~ label,
 .trustie-widget__star-rating input:checked ~ label {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 }
 
 /* Form buttons */
@@ -893,18 +893,18 @@
 }
 
 .trustie-pill:hover {
-	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
-	color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
+	color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 }
 
 .trustie-pill.is-active {
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 	color: var(--tracksies-button-primary-text, #fff);
-	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 }
 
 .trustie-pill:focus-visible {
-	outline: 2px solid var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	outline: 2px solid var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 	outline-offset: 2px;
 }
 
@@ -925,13 +925,13 @@
 }
 
 .trustie-filters-toggle[aria-expanded="true"] {
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 	color: var(--tracksies-button-primary-text, #fff);
-	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 }
 
 .trustie-filters-toggle:hover {
-	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 }
 
 /* Sort pills row */
@@ -968,7 +968,7 @@
 	align-items: center;
 	gap: 6px;
 	padding: 4px 12px;
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 	color: var(--tracksies-button-primary-text, #fff);
 	border: none;
 	border-radius: var(--tracksies-radius-medium, 8px);
@@ -1014,7 +1014,7 @@
 .trustie-load-more-btn {
 	display: inline-block;
 	padding: 10px 28px;
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #0073aa));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #332927));
 	color: var(--tracksies-button-primary-text, #fff);
 	border: none;
 	border-radius: var(--tracksies-radius-medium, 8px);
@@ -1103,11 +1103,11 @@
 
 /* Star colors - using CSS variables from Brand Hub */
 .trustie-star-filled {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 }
 
 .trustie-star-empty {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 	opacity: 0.35;
 }
 
@@ -1480,7 +1480,7 @@
 
 .trustie-form__field input:focus-visible,
 .trustie-form__field textarea:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -1517,7 +1517,7 @@
 .trustie-form__stars label:hover,
 .trustie-form__stars label:hover ~ label,
 .trustie-form__stars input:checked ~ label {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 }
 
 .trustie-form__stars label:hover {
@@ -1730,7 +1730,7 @@
 .trustie-form-field input:focus-visible,
 .trustie-form-field textarea:focus-visible,
 .trustie-form-field select:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -1764,7 +1764,7 @@
 
 .trustie-star-rating-input .trustie-star:hover,
 .trustie-star-rating-input .trustie-star.is-active {
-	color: var(--tracksies-rating-star-color, #f5a623);
+	color: var(--tracksies-rating-star-color, #FFB800);
 }
 
 .trustie-star-rating-input .trustie-star:hover {
@@ -1820,12 +1820,12 @@
 }
 
 .trustie-scale-range:focus-visible::-webkit-slider-thumb {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
 .trustie-scale-range:focus-visible::-moz-range-thumb {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -2381,7 +2381,7 @@
 
 .tracksies-qa__form-field input:focus-visible,
 .tracksies-qa__form-field textarea:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -2762,7 +2762,7 @@
 	align-items: center;
 	gap: 6px;
 	padding: 6px 12px;
-	background: var(--tracksies-color-primary, #3b82f6);
+	background: var(--tracksies-color-primary, #332927);
 	color: #fff;
 	border-radius: var(--tracksies-radius-small, 6px);
 	font-size: 13px;
@@ -2771,7 +2771,7 @@
 }
 
 .trustie-reviews-page__filter-tag:hover {
-	background: color-mix(in srgb, var(--tracksies-color-primary, #3b82f6) 85%, black);
+	background: color-mix(in srgb, var(--tracksies-color-primary, #332927) 85%, black);
 	color: #fff;
 }
 
@@ -2807,7 +2807,7 @@
 
 .trustie-reviews-page__product-filter:focus,
 .trustie-reviews-page__custom-filter:focus {
-	border-color: var(--tracksies-color-primary, #3b82f6);
+	border-color: var(--tracksies-color-primary, #332927);
 }
 
 .trustie-reviews-page__product-filter:focus:not(:focus-visible),
@@ -2817,7 +2817,7 @@
 
 .trustie-reviews-page__product-filter:focus-visible,
 .trustie-reviews-page__custom-filter:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 
@@ -2871,7 +2871,7 @@
 }
 
 .trustie-reviews-page__empty a {
-	color: var(--tracksies-color-primary, #3b82f6);
+	color: var(--tracksies-color-primary, #332927);
 	margin-left: 8px;
 }
 
@@ -2888,7 +2888,7 @@
 .trustie-reviews-page__prev,
 .trustie-reviews-page__next {
 	padding: 8px 16px;
-	background: var(--tracksies-color-primary, #3b82f6);
+	background: var(--tracksies-color-primary, #332927);
 	color: #fff;
 	border-radius: var(--tracksies-radius-small, 6px);
 	font-size: 14px;
@@ -2898,7 +2898,7 @@
 
 .trustie-reviews-page__prev:hover,
 .trustie-reviews-page__next:hover {
-	background: color-mix(in srgb, var(--tracksies-color-primary, #3b82f6) 85%, black);
+	background: color-mix(in srgb, var(--tracksies-color-primary, #332927) 85%, black);
 	color: #fff;
 }
 

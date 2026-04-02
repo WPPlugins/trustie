@@ -1372,7 +1372,7 @@ class Trustie_Testimonials {
 		// Get colors with defaults (sanitized for CSS output).
 		$star_color       = sanitize_hex_color( $settings['star_color'] ?? '#FFB800' ) ?: '#FFB800';
 		$star_empty_color = sanitize_hex_color( $settings['star_empty_color'] ?? '#E0E0E0' ) ?: '#E0E0E0';
-		$primary_color    = sanitize_hex_color( $settings['primary_color'] ?? '#0073aa' ) ?: '#0073aa';
+		$primary_color    = sanitize_hex_color( $settings['primary_color'] ?? '#332927' ) ?: '#332927';
 
 		// Shadow settings.
 		$shadow_card = 'none';

@@ -129,8 +129,8 @@ class Trustie_Requests {
 			$styles = $brand_hub->get_inline_styles();
 
 			return array(
-				'primary_color'    => $styles['primary'] ?? '#3E7CB1',
-				'header_bg'        => $styles['header_bg'] ?? '#3E7CB1',
+				'primary_color'    => $styles['primary'] ?? '#332927',
+				'header_bg'        => $styles['header_bg'] ?? '#332927',
 				'header_text'      => $styles['header_text'] ?? '#ffffff',
 				'footer_bg'        => $styles['footer_bg'] ?? '#f9f9f9',
 				'footer_text'      => $styles['footer_text'] ?? '#666666',
@@ -147,8 +147,8 @@ class Trustie_Requests {
 		$brand_hub = get_option( 'tracksies_brand_hub', array() );
 		if ( ! empty( $brand_hub['colours'] ) ) {
 			return array(
-				'primary_color'    => $brand_hub['colours']['primary'] ?? '#3E7CB1',
-				'header_bg'        => $brand_hub['colours']['header_bg'] ?? '#3E7CB1',
+				'primary_color'    => $brand_hub['colours']['primary'] ?? '#332927',
+				'header_bg'        => $brand_hub['colours']['header_bg'] ?? '#332927',
 				'header_text'      => $brand_hub['colours']['header_text'] ?? '#ffffff',
 				'footer_bg'        => $brand_hub['colours']['footer_bg'] ?? '#f9f9f9',
 				'footer_text'      => $brand_hub['colours']['footer_text'] ?? '#666666',
@@ -164,8 +164,8 @@ class Trustie_Requests {
 		// Fall back to Trustie settings.
 		$settings = trustie_get_settings();
 		return array(
-			'primary_color'    => $settings['primary_color'] ?? '#0073aa',
-			'header_bg'        => $settings['primary_color'] ?? '#0073aa',
+			'primary_color'    => $settings['primary_color'] ?? '#332927',
+			'header_bg'        => $settings['primary_color'] ?? '#332927',
 			'header_text'      => '#ffffff',
 			'footer_bg'        => '#f9f9f9',
 			'footer_text'      => '#666666',

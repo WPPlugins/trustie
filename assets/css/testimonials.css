@@ -64,7 +64,7 @@
 
 .trustie-form-row input:focus-visible,
 .trustie-form-row textarea:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #332927);
 	outline-offset: 2px;
 }
 

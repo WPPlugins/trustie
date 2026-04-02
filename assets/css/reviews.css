@@ -22,7 +22,7 @@
 	--trustie-rating-star-color: var(--tracksies-rating-star-color, #FFB800);
 	--trustie-rating-star-empty: var(--tracksies-rating-star-empty, #E0E0E0);
 	--trustie-rating-star-size: var(--tracksies-rating-star-size, 18px);
-	--trustie-color-primary: var(--tracksies-color-primary, #3b82f6);
+	--trustie-color-primary: var(--tracksies-color-primary, #332927);
 	--trustie-color-text: var(--tracksies-color-text, #1f2937);
 	--trustie-color-text-light: var(--tracksies-color-text-light, #6b7280);
 	--trustie-color-border: var(--tracksies-color-border, #e5e7eb);
@@ -425,7 +425,7 @@
 .trustie-review-form__field textarea:focus {
 	outline: none;
 	border-color: var(--tracksies-color-primary, var(--trustie-color-primary));
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--tracksies-color-primary, #0073aa) 15%, transparent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--tracksies-color-primary, #332927) 15%, transparent);
 }
 
 .trustie-review-form__field textarea {
