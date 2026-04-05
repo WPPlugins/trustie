@@ -99,14 +99,8 @@ jQuery(document).ready(function($) {
 			enabled: enabled ? 1 : 0
 		}).done(function(response) {
 			$checkbox.prop('disabled', false);
-			// Apply child states from server (handles default restoration on parent enable).
-			if (response.success && response.data && response.data.child_states) {
-				$.each(response.data.child_states, function(childFeature, childEnabled) {
-					var $child = $('input[data-feature="' + childFeature + '"]');
-					if ($child.length) {
-						$child.prop('checked', childEnabled);
-					}
-				});
+			if (response.success && response.data && response.data.reload) {
+				location.reload();
 			}
 		}).fail(function() {
 			// Revert on error.

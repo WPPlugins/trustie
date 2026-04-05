@@ -130,9 +130,6 @@ class Trustie_Display {
 		// Style the single product rating and review form.
 		add_action( 'wp_head', array( $this, 'output_custom_css' ) );
 
-		// Prevent duplicate reviews (one review per email per product).
-		add_filter( 'preprocess_comment', array( $this, 'check_duplicate_review' ) );
-
 		// Add schema markup for reviews.
 		add_action( 'wp_footer', array( $this, 'output_review_schema' ) );
 
@@ -448,7 +445,8 @@ class Trustie_Display {
 				color: var(--tracksies-button-primary-text, #fff);
 			}
 			.woocommerce #review_form #respond .form-submit input[type="submit"]:hover {
-				filter: brightness(1.1);
+				background-color: var(--tracksies-color-secondary, var(--tracksies-button-primary-bg, #005d8c));
+				border-color: var(--tracksies-color-secondary, var(--tracksies-button-primary-bg, #005d8c));
 			}
 			/* Review list stars */
 			.woocommerce-Reviews .star-rating {
@@ -1646,9 +1644,21 @@ class Trustie_Display {
 
 		// Allow Pro to provide a custom form (form builder, UGC uploads, etc.).
 		// Form HTML is built internally by render_frontend_form() with proper escaping.
+		// Uses expanded kses allowlist because wp_kses_post() strips form elements.
 		$custom_form = apply_filters( 'tracksies_review_form_html', '', $product->get_id(), 'product' );
 		if ( $custom_form ) {
-			echo wp_kses_post( $custom_form );
+			$allowed = wp_kses_allowed_html( 'post' );
+			$form_tags = array(
+				'form'     => array( 'action' => true, 'method' => true, 'id' => true, 'class' => true, 'enctype' => true, 'novalidate' => true ),
+				'input'    => array( 'type' => true, 'name' => true, 'value' => true, 'id' => true, 'class' => true, 'placeholder' => true, 'required' => true, 'checked' => true, 'disabled' => true, 'min' => true, 'max' => true, 'step' => true, 'accept' => true, 'multiple' => true, 'aria-label' => true, 'hidden' => true, 'data-*' => true ),
+				'select'   => array( 'name' => true, 'id' => true, 'class' => true, 'required' => true, 'multiple' => true, 'aria-label' => true ),
+				'option'   => array( 'value' => true, 'selected' => true, 'disabled' => true ),
+				'textarea' => array( 'name' => true, 'id' => true, 'class' => true, 'rows' => true, 'cols' => true, 'placeholder' => true, 'required' => true, 'aria-label' => true ),
+				'button'   => array( 'type' => true, 'class' => true, 'id' => true, 'disabled' => true, 'aria-label' => true, 'data-value' => true ),
+				'label'    => array( 'for' => true, 'class' => true, 'title' => true ),
+			);
+			$allowed = array_merge( $allowed, $form_tags );
+			echo wp_kses( $custom_form, $allowed ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Internally generated form HTML with expanded allowlist.
 			return;
 		}
 
@@ -1664,16 +1674,27 @@ class Trustie_Display {
 				<input type="hidden" name="comment_post_ID" value="<?php echo esc_attr( $product->get_id() ); ?>">
 				<input type="hidden" name="comment_parent" value="0">
 
-				<div class="trustie-review-form__field">
-						<label for="trustie-review-author"><?php esc_html_e( 'Display Name', 'trustie' ); ?> <span class="required">*</span></label>
-						<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( $commenter['comment_author'] ); ?>" required placeholder="<?php esc_attr_e( 'How your name will appear on your review', 'trustie' ); ?>">
+				<?php if ( ! is_user_logged_in() ) : ?>
+					<div class="trustie-review-form__field">
+						<label for="trustie-review-author"><?php esc_html_e( 'Name', 'trustie' ); ?> <span class="required">*</span></label>
+						<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( $commenter['comment_author'] ); ?>" required>
 					</div>
 
-				<?php if ( ! is_user_logged_in() ) : ?>
 					<div class="trustie-review-form__field">
 						<label for="trustie-review-email"><?php esc_html_e( 'Email', 'trustie' ); ?> <span class="required">*</span></label>
 						<input type="email" id="trustie-review-email" name="email" value="<?php echo esc_attr( $commenter['comment_author_email'] ); ?>" required>
 					</div>
+				<?php else : ?>
+					<p class="trustie-review-form__logged-in">
+						<?php
+						printf(
+							/* translators: %1$s: user display name, %2$s: logout URL */
+							esc_html__( 'Logged in as %1$s. %2$s', 'trustie' ),
+							'<strong>' . esc_html( $user->display_name ) . '</strong>',
+							'<a href="' . esc_url( wp_logout_url( get_permalink() ) ) . '">' . esc_html__( 'Log out?', 'trustie' ) . '</a>'
+						);
+						?>
+					</p>
 				<?php endif; ?>
 
 				<div class="trustie-review-form__field trustie-review-form__rating">
@@ -1695,7 +1716,7 @@ class Trustie_Display {
 				</div>
 
 				<div class="trustie-review-form__submit">
-					<button type="submit" class="trustie-review-form__button" style="background-color: <?php echo esc_attr( $settings['primary_color'] ); ?>;">
+					<button type="submit" class="trustie-review-form__button">
 						<?php esc_html_e( 'Submit Review', 'trustie' ); ?>
 					</button>
 				</div>
@@ -1705,65 +1726,9 @@ class Trustie_Display {
 	}
 
 	/**
-	 * Prevent duplicate product reviews.
-	 *
-	 * Checks if the customer (by email for guests, or user email for logged-in users)
-	 * has already reviewed this product. Fires via preprocess_comment before WP inserts.
-	 *
-	 * @param array $commentdata Comment data.
-	 * @return array Unmodified comment data if no duplicate.
-	 */
-	public function check_duplicate_review( $commentdata ) {
-		if ( empty( $commentdata['comment_type'] ) || 'review' !== $commentdata['comment_type'] ) {
-			return $commentdata;
-		}
-
-		$product_id = absint( $commentdata['comment_post_ID'] ?? 0 );
-		if ( ! $product_id ) {
-			return $commentdata;
-		}
-
-		// Determine email: logged-in user's account email, or guest's submitted email.
-		$email = '';
-		if ( is_user_logged_in() ) {
-			$user  = wp_get_current_user();
-			$email = $user->user_email;
-		} elseif ( ! empty( $commentdata['comment_author_email'] ) ) {
-			$email = $commentdata['comment_author_email'];
-		}
-
-		if ( empty( $email ) ) {
-			return $commentdata;
-		}
-
-		$existing = get_comments( array(
-			'type'         => 'review',
-			'author_email' => $email,
-			'post_id'      => $product_id,
-			'count'        => true,
-			'status'       => 'all',
-		) );
-
-		if ( $existing > 0 ) {
-			wp_die(
-				esc_html__( 'You have already reviewed this product. Each customer can leave one review per product.', 'trustie' ),
-				esc_html__( 'Duplicate Review', 'trustie' ),
-				array( 'back_link' => true, 'response' => 403 )
-			);
-		}
-
-		return $commentdata;
-	}
-
-	/**
 	 * Register /reviews/ rewrite endpoint for standalone use (no WooCommerce).
 	 */
 	public function register_reviews_endpoint() {
-		// Don't register if a real page with slug 'reviews' exists.
-		$existing = get_page_by_path( 'reviews' );
-		if ( $existing ) {
-			return;
-		}
 		add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
 	}
 

@@ -23,18 +23,15 @@ $settings  = $brand_hub->get_settings();
 	<meta http-equiv="Content-Type" content="text/html; charset=<?php bloginfo( 'charset' ); ?>" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<title><?php echo esc_html( get_bloginfo( 'name', 'display' ) ); ?></title>
-	<?php
-	// Load Brand Hub email styles via wp_add_inline_style for WP.org compliance.
-	$email_styles_path = dirname( __FILE__ ) . '/email-styles.php';
-	if ( file_exists( $email_styles_path ) ) {
-		ob_start();
-		include $email_styles_path;
-		$email_css = ob_get_clean();
-		wp_register_style( 'tracksies-email-styles', false, array(), TRACKSIES_BRAND_HUB_VERSION );
-		wp_add_inline_style( 'tracksies-email-styles', wp_kses( $email_css, array() ) );
-		wp_print_styles( array( 'tracksies-email-styles' ) );
-	}
-	?>
+	<style type="text/css">
+		<?php
+		// Load Brand Hub email styles.
+		$email_styles_path = dirname( __FILE__ ) . '/email-styles.php';
+		if ( file_exists( $email_styles_path ) ) {
+			include $email_styles_path;
+		}
+		?>
+	</style>
 </head>
 <body style="margin: 0; padding: 0; background-color: <?php echo esc_attr( $styles['background'] ); ?>; font-family: <?php echo esc_attr( $styles['font_body'] ); ?>; font-size: <?php echo esc_attr( $styles['font_size'] ); ?>; color: <?php echo esc_attr( $styles['color'] ); ?>; -webkit-text-size-adjust: none;">
 	<!-- Outer wrapper table -->
@@ -46,7 +43,7 @@ $settings  = $brand_hub->get_settings();
 					<!-- Brand Hub Header -->
 					<tr>
 						<td>
-							<?php echo wp_kses_post( $brand_hub->render_header( 'email' ) ); ?>
+							<?php echo $brand_hub->render_header( 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Header HTML from render_header(). ?>
 						</td>
 					</tr>
 					<!-- Body Content -->

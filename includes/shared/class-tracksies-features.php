@@ -316,6 +316,7 @@ class Tracksies_Features {
 				'trustie.sequences' => array( 'parent' => 'trustie.reviews', 'default' => true ),
 				'trustie.moderation' => array( 'parent' => 'modules.trustie', 'default' => true ),
 				'trustie.google_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
+				'trustie.trustpilot_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
 				'trustie.import_wizard' => array( 'parent' => 'trustie.reviews', 'default' => true ),
 				'trustie.helpful_voting' => array( 'parent' => 'trustie.reviews', 'default' => true ),
 				'trustie.product_reviews' => array( 'parent' => 'trustie.reviews', 'default' => true ),
@@ -1240,6 +1241,13 @@ class Tracksies_Features {
 				'trustie.google_reviews' => array(
 					'label'       => __( 'Google Reviews', 'tracksies' ),
 					'description' => __( 'Display Google Business reviews on your site via Places API.', 'tracksies' ),
+					'parent'      => 'modules.trustie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'trustie.trustpilot_reviews' => array(
+					'label'       => __( 'Trustpilot Reviews', 'tracksies' ),
+					'description' => __( 'Display Trustpilot reviews on your site via API or TrustBox widget.', 'tracksies' ),
 					'parent'      => 'modules.trustie',
 					'category'    => 'modules',
 					'default'     => true,

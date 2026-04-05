@@ -250,7 +250,7 @@ class Trustie_Settings {
 			'trustie_appearance',
 			array(
 				'label_for'   => 'primary_color',
-				'default'     => '#332927',
+				'default'     => '#0073aa',
 				'description' => __( 'Used for buttons and links.', 'trustie' ),
 			)
 		);
@@ -339,7 +339,7 @@ class Trustie_Settings {
 
 		$sanitized['primary_color'] = isset( $input['primary_color'] )
 			? sanitize_hex_color( $input['primary_color'] )
-			: '#332927';
+			: '#0073aa';
 
 		$sanitized['show_count'] = ! empty( $input['show_count'] );
 
@@ -712,23 +712,6 @@ class Trustie_Settings {
 			$global_styles_css = wp_get_global_stylesheet( array( 'variables', 'presets' ) );
 		}
 
-		// Enqueue FontAwesome CSS from bundled file.
-		wp_enqueue_style( 'trustie-fontawesome', TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css', array(), TRUSTIE_VERSION );
-
-		// Enqueue static preview styles from external file.
-		wp_enqueue_style( 'trustie-designer-preview', TRUSTIE_PLUGIN_URL . 'assets/css/designer-preview.css', array(), TRUSTIE_VERSION );
-
-		// Build dynamic inline CSS: captured fonts, global styles, CSS variables.
-		$dynamic_css = '';
-		if ( $captured_fonts && ! empty( $captured_fonts['font_face_css'] ) ) {
-			$dynamic_css .= wp_kses( $captured_fonts['font_face_css'], array() ) . "\n";
-		}
-		if ( ! empty( $global_styles_css ) ) {
-			$dynamic_css .= wp_kses( $global_styles_css, array() ) . "\n";
-		}
-		$dynamic_css .= wp_kses( $css_vars, array() );
-		wp_add_inline_style( 'trustie-designer-preview', $dynamic_css );
-
 		?>
 		<!DOCTYPE html>
 		<html>
@@ -736,7 +719,86 @@ class Trustie_Settings {
 			<meta charset="UTF-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
 			<title><?php esc_html_e( 'Preview', 'trustie' ); ?></title>
-			<?php wp_print_styles( array( 'trustie-fontawesome', 'trustie-designer-preview' ) ); ?>
+			<?php
+			// Inline FontAwesome CSS for WP.org compliance (no <link> tags in standalone docs).
+			$fa_path = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome.css';
+			if ( file_exists( $fa_path ) ) :
+				global $wp_filesystem;
+				if ( ! function_exists( 'WP_Filesystem' ) ) {
+					require_once ABSPATH . 'wp-admin/includes/file.php';
+				}
+				if ( WP_Filesystem() && $wp_filesystem ) :
+					$fa_css = $wp_filesystem->get_contents( $fa_path );
+					if ( $fa_css ) :
+						// Rewrite relative webfont URLs to absolute (inline CSS resolves against page URL, not CSS file).
+						$fa_css = str_replace( 'url(./webfonts/', 'url(' . TRUSTIE_PLUGIN_URL . 'assets/css/webfonts/', $fa_css );
+			?>
+			<style id="fontawesome-inline"><?php echo wp_kses( $fa_css, array() ); ?></style>
+			<?php
+					endif;
+				endif;
+			endif;
+			// Theme font @font-face CSS is inlined in the <style> block below
+			// via $captured_fonts['font_face_css'] — no external <link> tags needed.
+			?>
+			<style>
+				<?php if ( $captured_fonts && ! empty( $captured_fonts['font_face_css'] ) ) : ?>
+					<?php echo wp_kses( $captured_fonts['font_face_css'], array() ); ?>
+				<?php endif; ?>
+				<?php if ( ! empty( $global_styles_css ) ) : ?>
+					<?php echo wp_kses( $global_styles_css, array() ); ?>
+				<?php endif; ?>
+				<?php echo wp_kses( $css_vars, array() ); ?>
+				* { box-sizing: border-box; }
+				body {
+					font-size: var(--tracksies-font-size-base, 16px);
+					line-height: 1.5;
+					margin: 0;
+					padding: 20px;
+					background: var(--tracksies-color-background, #f9fafb);
+					color: var(--tracksies-color-text, #1f2937);
+				}
+				/* Preview component styles - matches Brand Hub get_base_styles(site). */
+				.preview-card {
+					background: var(--tracksies-color-surface, #f9fafb);
+					border: 1px solid var(--tracksies-color-border, #e5e7eb);
+					border-radius: var(--tracksies-radius-medium, 8px);
+					padding: 20px;
+					margin-bottom: 16px;
+				}
+				.preview-card h3, .preview-card h4 {
+					margin: 0 0 10px;
+					font-family: var(--tracksies-font-heading, system-ui);
+					color: var(--tracksies-color-text, #1f2937);
+				}
+				.preview-card h3 { font-size: 1.125em; }
+				.preview-card h4 { font-size: 1em; }
+				.preview-card p { margin: 0; color: var(--tracksies-color-text-light, #6b7280); }
+				.preview-stars {
+					color: var(--tracksies-rating-star-color, #f59e0b);
+					font-size: var(--tracksies-rating-star-size, 18px);
+				}
+				.preview-stars .empty,
+				.preview-stars .fa-star-half-stroke { color: var(--tracksies-rating-star-empty, #e5e7eb); }
+				.preview-btn {
+					display: inline-block; padding: 10px 20px;
+					background: var(--tracksies-color-primary, #3b82f6); color: #fff;
+					border-radius: var(--tracksies-radius-small, 6px);
+					text-decoration: none; font-weight: 500;
+				}
+				.preview-btn:hover { opacity: 0.9; }
+				.preview-avatar {
+					width: 48px; height: 48px; border-radius: 50%;
+					background: var(--tracksies-color-primary, #3b82f6); color: #fff;
+					display: flex; align-items: center; justify-content: center;
+					font-weight: 600; font-size: 18px; overflow: hidden;
+				}
+				.preview-avatar img { width: 100%; height: 100%; object-fit: cover; }
+				.reviewer-name { font-weight: 600; color: var(--tracksies-color-text, #1f2937); }
+				.reviewer-badge { font-size: 13px; color: var(--tracksies-color-text-light, #6b7280); }
+				.review-meta { font-size: 12px; color: var(--tracksies-color-text-light, #6b7280); }
+				.preview-empty { text-align: center; padding: 40px 20px; color: var(--tracksies-color-text-light, #6b7280); }
+			</style>
 		</head>
 		<body>
 			<?php
@@ -760,8 +822,8 @@ class Trustie_Settings {
 	 */
 	private function render_default_preview( $settings ) {
 		$colours = isset( $settings['colours'] ) ? $settings['colours'] : array();
-		$primary = ! empty( $colours['primary'] ) ? $colours['primary'] : '#332927';
-		$stars   = ! empty( $colours['stars'] ) ? $colours['stars'] : '#F4AF30';
+		$primary = ! empty( $colours['primary'] ) ? $colours['primary'] : '#3b82f6';
+		$stars   = ! empty( $colours['stars'] ) ? $colours['stars'] : '#f59e0b';
 		$surface = ! empty( $colours['surface'] ) ? $colours['surface'] : '#ffffff';
 		$border  = ! empty( $colours['border'] ) ? $colours['border'] : '#e5e7eb';
 		$text    = ! empty( $colours['text'] ) ? $colours['text'] : '#1f2937';

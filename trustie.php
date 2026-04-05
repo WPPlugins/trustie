@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.9
+ * Version: 1.1.10
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -64,7 +64,7 @@ if ( $trustie_free_blocked ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.9' );
+	define( 'TRUSTIE_VERSION', '1.1.10' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -200,39 +200,19 @@ add_action( 'plugins_loaded', 'trustie_init', 15 );
  *
  * @return void
  */
-function appsero_init_tracker_trustie() {
+function trustie_appsero_init_tracker() {
 
-	if ( ! class_exists( 'Appsero\Client' ) ) {
+	if ( ! class_exists( 'Trustie_Vendor\Appsero\Client' ) ) {
 		require_once __DIR__ . '/appsero/src/Client.php';
 	}
 
-	$client = new Appsero\Client( '0caaf649-5f48-45e4-bb70-7c28c4984aab', 'Trustie Free', __FILE__ );
+	$client = new Trustie_Vendor\Appsero\Client( '0caaf649-5f48-45e4-bb70-7c28c4984aab', 'Trustie', __FILE__ );
 
-	// Active insights — limited to environment data only.
-	$client->insights()
-		->notice( sprintf(
-			/* translators: %s: plugin name */
-			__( 'Help improve %s by sharing basic environment info (WordPress version, PHP version, active theme). No personal data is collected.', 'trustie' ),
-			'<strong>Trustie</strong>'
-		) )
-		->init();
-
-	// Strip tracking data down to environment essentials only.
-	add_filter( 'trustie_tracker_data', function ( $data ) {
-		return array(
-			'url'              => $data['url'] ?? '',
-			'hash'             => $data['hash'] ?? '',
-			'server'           => $data['server'] ?? array(),
-			'wp'               => $data['wp'] ?? array(),
-			'project_version'  => $data['project_version'] ?? '',
-			'tracking_skipped' => $data['tracking_skipped'] ?? false,
-			'is_local'         => $data['is_local'] ?? false,
-		);
-	} );
+	// Deactivation reasons only — no diagnostic data collection for the free plugin.
+	$client->insights()->hide_notice()->init();
 
 }
-
-appsero_init_tracker_trustie();
+add_action( 'init', 'trustie_appsero_init_tracker', 0 );
 
 /**
  * Check if parent plugin (Tracksies HQ) is providing settings.
@@ -287,12 +267,16 @@ function trustie_activate() {
 			'star_empty_color' => '#E0E0E0',
 			'star_size'        => 16,
 			'show_count'       => true,
-			'primary_color'    => '#332927',
+			'primary_color'    => '#0073aa',
 		) );
 	}
 
-	// Flush rewrite rules on activation so any new rules take effect.
-	flush_rewrite_rules();
+	// Register rewrite rules and flush on activation.
+	// This ensures /reviews/ endpoint works immediately without manual flush.
+	if ( ! class_exists( 'WooCommerce' ) ) {
+		add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
+		flush_rewrite_rules();
+	}
 }
 register_activation_hook( __FILE__, 'trustie_activate' );
 
@@ -304,9 +288,6 @@ function trustie_deactivate() {
 	if ( $timestamp ) {
 		wp_unschedule_event( $timestamp, 'trustie_send_requests' );
 	}
-
-	// Clean up rewrite rules so /reviews/ doesn't persist after deactivation.
-	flush_rewrite_rules();
 }
 register_deactivation_hook( __FILE__, 'trustie_deactivate' );
 
@@ -325,7 +306,7 @@ function trustie_get_settings() {
 		'star_empty_color'        => '#E0E0E0',
 		'star_size'               => 16,
 		'show_count'              => true,
-		'primary_color'           => '#332927',
+		'primary_color'           => '#0073aa',
 		'auto_approve_threshold'  => 4,
 		'floating_widget_enabled' => true,
 		'enable_shadows'          => true,

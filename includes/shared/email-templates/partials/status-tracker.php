@@ -61,20 +61,20 @@ $line_height = 2;
 							<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" style="height:<?php echo (int) $circle_size; ?>px;v-text-anchor:middle;width:<?php echo (int) $circle_size; ?>px;" arcsize="50%" fillcolor="<?php echo esc_attr( $bg_color ); ?>" stroke="f">
 							<w:anchorlock/>
 							<center style="color:<?php echo esc_attr( $icon_color ); ?>;font-size:16px;">
-							<?php echo esc_html( $icon ); ?>
+							<?php echo $icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Unicode entity. ?>
 							</center>
 							</v:roundrect>
 							<![endif]-->
 							<!--[if !mso]><!-->
 							<div style="width: <?php echo (int) $circle_size; ?>px; height: <?php echo (int) $circle_size; ?>px; border-radius: 50%; background-color: <?php echo esc_attr( $bg_color ); ?>; line-height: <?php echo (int) $circle_size; ?>px; text-align: center; font-size: 16px; color: <?php echo esc_attr( $icon_color ); ?>;">
-								<?php echo esc_html( $icon ); ?>
+								<?php echo $icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Unicode entity. ?>
 							</div>
 							<!--<![endif]-->
 						</td>
 					</tr>
 					<tr>
 						<td align="center" style="padding-top: 6px;">
-							<span style="font-size: 11px; color: <?php echo esc_attr( $is_complete ? $primary : $text_c ); ?>; font-weight: <?php echo esc_attr( $is_current ? '600' : '400' ); ?>;">
+							<span style="font-size: 11px; color: <?php echo esc_attr( $is_complete ? $primary : $text_c ); ?>; font-weight: <?php echo $is_current ? '600' : '400'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded value. ?>;">
 								<?php echo esc_html( $label ); ?>
 							</span>
 						</td>

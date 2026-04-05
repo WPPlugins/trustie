@@ -24,8 +24,7 @@
 .tracksies-reviews-page {
 	max-width: 1200px;
 	margin: 0 auto;
-	padding: 40px 20px;
-	width: 80%;
+	padding: 20px 5%;
 	font-family: inherit;
 }
 
@@ -262,7 +261,7 @@
 }
 
 .tracksies-search-input:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #332927);
+	outline: 2px solid var(--tracksies-color-primary, #0073aa);
 	outline-offset: 2px;
 }
 
@@ -311,7 +310,7 @@
 }
 
 .tracksies-reviews-filters select:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #332927);
+	outline: 2px solid var(--tracksies-color-primary, #0073aa);
 	outline-offset: 2px;
 }
 
@@ -356,7 +355,7 @@
 }
 
 .tracksies-sort-select:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #332927);
+	outline: 2px solid var(--tracksies-color-primary, #0073aa);
 	outline-offset: 2px;
 }
 
@@ -491,7 +490,7 @@
 }
 
 .tracksies-google-more-btn:hover {
-	filter: brightness(1.1);
+	background-color: var(--tracksies-color-secondary, #005d8c);
 	color: var(--tracksies-button-primary-text, #fff);
 	text-decoration: none;
 }

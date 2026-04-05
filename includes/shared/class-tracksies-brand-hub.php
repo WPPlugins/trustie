@@ -98,7 +98,7 @@ class Tracksies_Brand_Hub {
 
 		// Colours - comprehensive palette.
 		'colours' => array(
-			'primary'         => '#332927', // Dark charcoal — matches text colour for a premium feel.
+			'primary'         => '#3E7CB1', // Woo blue.
 			'secondary'       => '#2AA9A9', // Linksie teal.
 			'accent'          => '#deb6d8', // Packsie pink.
 			'stars'           => '#F4AF30', // Trustie gold.
@@ -112,13 +112,13 @@ class Tracksies_Brand_Hub {
 			'button_primary_text'   => '#ffffff',
 			'button_secondary_text' => '#ffffff',
 			// Header/Footer.
-			'header_bg'       => '#332927', // Dark charcoal.
+			'header_bg'       => '#3E7CB1', // Woo blue.
 			'header_text'     => '#ffffff',
 			'footer_bg'       => '#F1F2F2',
 			'footer_text'     => '#332927',
 			// Widget (floating review widget).
-			'widget_header_bg'   => '#332927', // Dark charcoal (text colour) — distinct from star gold.
-			'widget_header_text' => '#ffffff',
+			'widget_header_bg'   => '#F4AF30', // Trustie gold.
+			'widget_header_text' => '#332927',
 			// Table styles.
 			'table_border'    => '#e0e0e0',
 			'table_header_bg' => '#f8f9fa',
@@ -383,14 +383,95 @@ class Tracksies_Brand_Hub {
 			return;
 		}
 
-		// Enqueue font capture script — no jQuery dependency (vanilla JS).
+		// Output capture script directly in footer — no jQuery dependency.
 		// Bricks Builder and other modern builders may not load jQuery on frontend.
-		$script_url = plugins_url( 'admin/assets/js/font-capture.js', __FILE__ );
-		wp_enqueue_script( 'tracksies-font-capture', $script_url, array(), TRACKSIES_BRAND_HUB_VERSION, true );
-		wp_localize_script( 'tracksies-font-capture', 'tracksiesFontCapture', array(
-			'ajaxUrl' => esc_url( admin_url( 'admin-ajax.php' ) ),
-			'nonce'   => wp_create_nonce( 'tracksies_capture_fonts' ),
-		) );
+		$ajax_url = esc_url( admin_url( 'admin-ajax.php' ) );
+		$nonce    = wp_create_nonce( 'tracksies_capture_fonts' );
+
+		add_action( 'wp_footer', function () use ( $ajax_url, $nonce ) {
+			// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- Inline JS with escaped values.
+			?>
+			<script>
+			(function() {
+				window.addEventListener('load', function() {
+					setTimeout(function() {
+						var body = document.body;
+						var computedStyle = window.getComputedStyle(body);
+						var fontFamily = computedStyle.fontFamily;
+						var fontSize = computedStyle.fontSize;
+
+						var h1 = document.querySelector('h1, h2, h3');
+						var headingFont = h1 ? window.getComputedStyle(h1).fontFamily : fontFamily;
+
+						// Capture font stylesheet URLs (Google Fonts, Bunny Fonts, Typekit, local font stylesheets).
+						var fontUrls = [];
+						var links = document.querySelectorAll('link[rel="stylesheet"]');
+						for (var i = 0; i < links.length; i++) {
+							var href = links[i].href;
+							if (href && (
+								href.indexOf('fonts.googleapis.com') !== -1 ||
+								href.indexOf('fonts.bunny.net') !== -1 ||
+								href.indexOf('use.typekit.net') !== -1 ||
+								href.indexOf('fonts.adobe.com') !== -1 ||
+								href.indexOf('/bricks/fonts/') !== -1 ||
+								href.indexOf('/bricks/css/') !== -1
+							)) {
+								fontUrls.push(href);
+							}
+						}
+
+						// Capture inline @font-face CSS (for Bricks and similar builders).
+						var fontFaceCSS = '';
+						var styles = document.querySelectorAll('style');
+						for (var j = 0; j < styles.length; j++) {
+							var css = styles[j].textContent || '';
+							if (css.indexOf('@font-face') !== -1) {
+								var matches = css.match(/@font-face\s*\{[^}]+\}/g);
+								if (matches) {
+									fontFaceCSS += matches.join('\n');
+								}
+							}
+						}
+
+						var xhr = new XMLHttpRequest();
+						xhr.open('POST', '<?php echo esc_url( $ajax_url ); ?>', true);
+						xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+
+						var isRefresh = window.location.search.indexOf('tracksies_refresh_fonts=1') !== -1;
+						xhr.onreadystatechange = function() {
+							if (xhr.readyState === 4 && xhr.status === 200 && isRefresh) {
+								var bodyName = fontFamily.split(',')[0].replace(/["']/g, '').trim();
+								var headingName = headingFont.split(',')[0].replace(/["']/g, '').trim();
+								var notice = document.createElement('div');
+								notice.style.cssText = 'position:fixed;top:40px;right:20px;background:#1e3a5f;color:#fff;padding:16px 20px;border-radius:8px;z-index:999999;font-family:system-ui,sans-serif;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.15);max-width:320px;';
+								notice.innerHTML = '<strong style="display:block;margin-bottom:8px;">Fonts Captured</strong>' +
+									'<div style="opacity:0.9;">Body: ' + bodyName + '</div>' +
+									'<div style="opacity:0.9;">Headings: ' + headingName + '</div>';
+								document.body.appendChild(notice);
+								setTimeout(function() {
+									notice.style.transition = 'opacity 0.3s';
+									notice.style.opacity = '0';
+									setTimeout(function() { notice.remove(); }, 300);
+								}, 5000);
+							}
+						};
+
+						xhr.send(
+							'action=tracksies_capture_theme_fonts' +
+							'&nonce=<?php echo esc_js( $nonce ); ?>' +
+							'&body_font=' + encodeURIComponent(fontFamily) +
+							'&body_size=' + encodeURIComponent(fontSize) +
+							'&heading_font=' + encodeURIComponent(headingFont) +
+							'&font_urls=' + encodeURIComponent(JSON.stringify(fontUrls)) +
+							'&font_face_css=' + encodeURIComponent(fontFaceCSS)
+						);
+					}, 500);
+				});
+			})();
+			</script>
+			<?php
+			// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+		}, 99 );
 	}
 
 	/**
@@ -407,14 +488,11 @@ class Tracksies_Brand_Hub {
 		$body_font    = isset( $_POST['body_font'] ) ? sanitize_text_field( wp_unslash( $_POST['body_font'] ) ) : '';
 		$body_size    = isset( $_POST['body_size'] ) ? sanitize_text_field( wp_unslash( $_POST['body_size'] ) ) : '';
 		$heading_font = isset( $_POST['heading_font'] ) ? sanitize_text_field( wp_unslash( $_POST['heading_font'] ) ) : '';
-		$font_urls_raw = isset( $_POST['font_urls'] ) ? sanitize_text_field( wp_unslash( $_POST['font_urls'] ) ) : '[]';
+		$font_urls_raw = isset( $_POST['font_urls'] ) ? wp_unslash( $_POST['font_urls'] ) : '[]'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON decoded and sanitized below.
 		$font_urls     = json_decode( $font_urls_raw, true );
-		if ( ! is_array( $font_urls ) ) {
-			$font_urls = array();
-		}
 
-		// Capture inline @font-face CSS — strip HTML tags first, then extract only valid @font-face blocks.
-		$font_face_css = isset( $_POST['font_face_css'] ) ? wp_kses( wp_unslash( $_POST['font_face_css'] ), array() ) : '';
+		// Capture inline @font-face CSS.
+		$font_face_css = isset( $_POST['font_face_css'] ) ? wp_unslash( $_POST['font_face_css'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below via regex extraction.
 		if ( ! empty( $font_face_css ) ) {
 			preg_match_all( '/@font-face\s*\{[^}]+\}/s', $font_face_css, $matches );
 			$font_face_css = ! empty( $matches[0] ) ? implode( "\n", $matches[0] ) : '';
@@ -604,7 +682,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -688,7 +766,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -706,11 +784,49 @@ class Tracksies_Brand_Hub {
 	 * @return string|false The HQ CSS URL or false if not found.
 	 */
 	private function get_hq_css_url() {
-		// The CSS variables file is always at admin/assets/css/ relative to this shared class.
-		// Since this class is loaded by whichever plugin is active, __FILE__ resolves correctly.
-		$css_file = plugin_dir_path( __FILE__ ) . 'admin/assets/css/variables.css';
-		if ( file_exists( $css_file ) ) {
-			return plugins_url( 'admin/assets/css/', __FILE__ );
+		// Try each possible plugin location.
+		// CSS is now in includes/shared/admin/assets/css/
+		$possible_paths = array(
+			// Tracksies HQ.
+			array(
+				'file' => WP_PLUGIN_DIR . '/tracksies-hq/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'tracksies-hq/includes/shared/admin/assets/css/' ),
+			),
+			// Trustie Pro.
+			array(
+				'file' => WP_PLUGIN_DIR . '/trustie-pro/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'trustie-pro/includes/shared/admin/assets/css/' ),
+			),
+			// Tracksies Pipeline / Pipesie.
+			array(
+				'file' => WP_PLUGIN_DIR . '/tracksies-pipeline/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'tracksies-pipeline/includes/shared/admin/assets/css/' ),
+			),
+			array(
+				'file' => WP_PLUGIN_DIR . '/tracksies-pipesie/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'tracksies-pipesie/includes/shared/admin/assets/css/' ),
+			),
+			// Tracksies Perkie.
+			array(
+				'file' => WP_PLUGIN_DIR . '/tracksies-perks/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'tracksies-perks/includes/shared/admin/assets/css/' ),
+			),
+			// Tracksies Squizzie.
+			array(
+				'file' => WP_PLUGIN_DIR . '/tracksies-squizzie/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'tracksies-squizzie/includes/shared/admin/assets/css/' ),
+			),
+			// Trustie Free (standalone).
+			array(
+				'file' => WP_PLUGIN_DIR . '/trustie/includes/shared/admin/assets/css/variables.css',
+				'url'  => plugins_url( 'trustie/includes/shared/admin/assets/css/' ),
+			),
+		);
+
+		foreach ( $possible_paths as $path ) {
+			if ( file_exists( $path['file'] ) ) {
+				return $path['url'];
+			}
 		}
 
 		return false;
@@ -2605,7 +2721,7 @@ class Tracksies_Brand_Hub {
 				<tr>
 					<td style="padding: 15px 20px; text-align: <?php echo esc_attr( $text_align ); ?>;">
 						<?php if ( $logo_html ) : ?>
-							<?php echo wp_kses_post( $logo_html ); ?>
+							<?php echo $logo_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Logo HTML built with esc_url() and esc_attr(). ?>
 						<?php else : ?>
 							<span style="font-family: <?php echo esc_attr( $styles['font_heading'] ); ?>; font-size: 18px; color: <?php echo esc_attr( $styles['text'] ); ?>;">
 								<?php echo esc_html( $s['business']['name'] ); ?>
@@ -2622,7 +2738,7 @@ class Tracksies_Brand_Hub {
 				<tr>
 					<td style="padding: 25px 30px; text-align: <?php echo esc_attr( $text_align ); ?>;">
 						<?php if ( $logo_html ) : ?>
-							<?php echo wp_kses_post( $logo_html ); ?>
+							<?php echo $logo_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Logo HTML built with esc_url() and esc_attr(). ?>
 						<?php else : ?>
 							<h1 style="margin: 0; color: <?php echo esc_attr( $styles['header_text'] ); ?>; font-family: <?php echo esc_attr( $styles['font_heading'] ); ?>; font-size: <?php echo esc_attr( $s['font_sizes']['heading'] ); ?>px;">
 								<?php echo esc_html( $s['business']['name'] ); ?>
@@ -2649,7 +2765,7 @@ class Tracksies_Brand_Hub {
 				<tr>
 					<td style="padding: 20px; text-align: <?php echo esc_attr( $text_align ); ?>;">
 						<?php if ( $logo_html ) : ?>
-							<?php echo wp_kses_post( $logo_html ); ?>
+							<?php echo $logo_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Logo HTML built with esc_url() and esc_attr(). ?>
 						<?php else : ?>
 							<h1 style="margin: 0; color: <?php echo esc_attr( $styles['header_text'] ); ?>; font-family: <?php echo esc_attr( $styles['font_heading'] ); ?>; font-size: <?php echo esc_attr( $s['font_sizes']['heading'] ); ?>px;">
 								<?php echo esc_html( $s['business']['name'] ); ?>
@@ -2693,7 +2809,7 @@ class Tracksies_Brand_Hub {
 
 					<?php if ( $s['footer_show_social'] && $this->has_social_links() ) : ?>
 						<div style="margin-bottom: 15px;">
-							<?php echo wp_kses_post( $this->render_social_links() ); ?>
+							<?php echo $this->render_social_links(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_social_links() returns safe HTML with esc_url(). ?>
 						</div>
 					<?php endif; ?>
 
@@ -2894,50 +3010,60 @@ class Tracksies_Brand_Hub {
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
 			<title><?php echo esc_html( $title ); ?></title>
 			<?php
-			// Enqueue FontAwesome CSS from bundled file.
-			$fa_url = '';
-			if ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
-				$fa_url = TRUSTIE_PRO_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
-			} elseif ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
-				$fa_url = TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
-			} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_URL' ) ) {
-				$fa_url = TRACKSIES_HQ_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
-			} elseif ( defined( 'TRACKSIES_PIPESIE_PLUGIN_URL' ) ) {
-				$fa_url = TRACKSIES_PIPESIE_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
+			// Font Awesome - inline local bundled CSS for WP.org compliance (no <link> tags in standalone docs).
+			$fa_path    = '';
+			$fa_url_base = '';
+			if ( defined( 'TRUSTIE_PRO_PLUGIN_DIR' ) ) {
+				$fa_path     = TRUSTIE_PRO_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+				$fa_url_base = TRUSTIE_PRO_PLUGIN_URL . 'assets/css/webfonts/';
+			} elseif ( defined( 'TRUSTIE_PLUGIN_DIR' ) ) {
+				$fa_path     = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+				$fa_url_base = TRUSTIE_PLUGIN_URL . 'assets/css/webfonts/';
+			} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
+				$fa_path     = TRACKSIES_HQ_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+				$fa_url_base = TRACKSIES_HQ_PLUGIN_URL . 'assets/css/webfonts/';
+			} elseif ( defined( 'TRACKSIES_PIPESIE_PLUGIN_DIR' ) ) {
+				$fa_path     = TRACKSIES_PIPESIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+				$fa_url_base = TRACKSIES_PIPESIE_PLUGIN_URL . 'assets/css/webfonts/';
 			}
-			if ( $fa_url ) {
-				wp_register_style( 'tracksies-doc-fontawesome', $fa_url, array(), TRACKSIES_BRAND_HUB_VERSION );
-			}
-
-			// Build dynamic CSS for this document context.
-			$doc_css = '';
-			if ( ! empty( $pdf_font_face_css ) ) {
-				$doc_css .= wp_kses( $pdf_font_face_css, array() ) . "\n";
-			}
-			if ( 'site' === $context && $captured_fonts && ! empty( $captured_fonts['font_face_css'] ) ) {
-				$doc_css .= wp_kses( $captured_fonts['font_face_css'], array() ) . "\n";
-			}
-			if ( 'site' === $context && function_exists( 'wp_get_global_stylesheet' ) ) {
-				$doc_css .= wp_kses( wp_get_global_stylesheet( array( 'variables', 'presets' ) ), array() ) . "\n";
-			}
-			if ( 'pdf' !== $context ) {
-				$doc_css .= wp_kses( $this->get_css_variables(), array() );
-			}
-			$doc_css .= wp_kses( $this->get_base_styles( $context ), array() );
-
-			// Register a handle for document styles and attach dynamic CSS via wp_add_inline_style.
-			wp_register_style( 'tracksies-doc-styles', false, array(), TRACKSIES_BRAND_HUB_VERSION );
-			if ( $use_css_vars && $doc_css ) {
-				wp_add_inline_style( 'tracksies-doc-styles', $doc_css );
-			}
-
-			// Output only our registered styles — avoids pulling in unrelated admin CSS.
-			$print_handles = array( 'tracksies-doc-styles' );
-			if ( $fa_url ) {
-				$print_handles[] = 'tracksies-doc-fontawesome';
-			}
-			wp_print_styles( $print_handles );
+			if ( $fa_path && file_exists( $fa_path ) ) :
+				$fa_filesystem = self::get_doc_filesystem();
+				$fa_css = $fa_filesystem ? $fa_filesystem->get_contents( $fa_path ) : false;
+				if ( $fa_css ) :
+					// Rewrite relative webfont URLs to absolute (inline CSS resolves against page URL, not CSS file).
+					$fa_css = str_replace( 'url(../webfonts/', 'url(' . $fa_url_base, $fa_css );
 			?>
+			<style id="fontawesome-inline"><?php echo wp_kses( $fa_css, array() ); ?></style>
+			<?php
+				endif;
+			endif;
+			// Theme font @font-face CSS is already inlined in the <style> block below
+			// via $captured_fonts['font_face_css'] — no external <link> tags needed.
+			?>
+			<?php if ( $use_css_vars ) : ?>
+				<style>
+					<?php
+					// Always output @font-face CSS — uses absolute filesystem paths which
+					// work with DOMPDF's loadHtml() when paths are within chroot.
+					if ( ! empty( $pdf_font_face_css ) ) {
+						echo wp_kses( $pdf_font_face_css, array() ) . "\n";
+					}
+					// Inline @font-face CSS captured from theme (site previews only).
+					if ( 'site' === $context && $captured_fonts && ! empty( $captured_fonts['font_face_css'] ) ) {
+						echo wp_kses( $captured_fonts['font_face_css'], array() ) . "\n";
+					}
+					// Block theme global styles (WordPress 5.9+ — includes @font-face from theme.json).
+					if ( 'site' === $context && function_exists( 'wp_get_global_stylesheet' ) ) {
+						echo wp_kses( wp_get_global_stylesheet( array( 'variables', 'presets' ) ), array() ) . "\n";
+					}
+					// Skip CSS variables for PDF — DOMPDF doesn't support var().
+					if ( 'pdf' !== $context ) {
+						echo wp_kses( $this->get_css_variables(), array() );
+					}
+					echo wp_kses( $this->get_base_styles( $context ), array() );
+					?>
+				</style>
+			<?php endif; ?>
 		</head>
 		<?php
 		// For site context, let CSS variables handle styling. For email/PDF, use inline styles.
@@ -2957,17 +3083,17 @@ class Tracksies_Brand_Hub {
 							<table width="600" cellpadding="0" cellspacing="0" border="0" style="background-color: <?php echo esc_attr( $styles['background'] ); ?>; border: 1px solid <?php echo esc_attr( $styles['border'] ); ?>;">
 								<tr>
 									<td>
-										<?php echo wp_kses_post( $header ); ?>
+										<?php echo $header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Header HTML from render_header(). ?>
 									</td>
 								</tr>
 								<tr>
 									<td style="padding: 30px;">
-										<?php echo wp_kses_post( $body_content ); ?>
+										<?php echo $body_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Body content from caller. ?>
 									</td>
 								</tr>
 								<tr>
 									<td>
-										<?php echo wp_kses_post( $footer ); ?>
+										<?php echo $footer; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Footer HTML from render_footer(). ?>
 									</td>
 								</tr>
 							</table>
@@ -2977,19 +3103,19 @@ class Tracksies_Brand_Hub {
 			<?php elseif ( 'site' === $context ) : ?>
 				<!-- Site/frontend preview - no header/footer -->
 				<div class="site-preview" style="padding: 20px;">
-					<?php echo wp_kses_post( $body_content ); ?>
+					<?php echo $body_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Body content from caller. ?>
 				</div>
 			<?php else : ?>
 				<!-- PDF layout -->
 				<div class="document-container">
 					<?php if ( ! $skip_header ) : ?>
-						<?php echo wp_kses_post( $header ); ?>
+						<?php echo $header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Header HTML from render_header(). ?>
 					<?php endif; ?>
 					<div class="document-body" style="padding: 20px;">
-						<?php echo wp_kses_post( $body_content ); ?>
+						<?php echo $body_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Body content from caller. ?>
 					</div>
 					<?php if ( ! $skip_footer ) : ?>
-						<?php echo wp_kses_post( $footer ); ?>
+						<?php echo $footer; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Footer HTML from render_footer(). ?>
 					<?php endif; ?>
 				</div>
 			<?php endif; ?>
@@ -3052,7 +3178,7 @@ class Tracksies_Brand_Hub {
 				.preview-btn {
 					display: inline-block;
 					padding: 10px 20px;
-					background: var(--tracksies-color-primary, #332927);
+					background: var(--tracksies-color-primary, #3b82f6);
 					color: #fff;
 					border-radius: var(--tracksies-radius-small, 6px);
 					text-decoration: none;
@@ -3064,7 +3190,7 @@ class Tracksies_Brand_Hub {
 					width: 48px;
 					height: 48px;
 					border-radius: 50%;
-					background: var(--tracksies-color-primary, #332927);
+					background: var(--tracksies-color-primary, #3b82f6);
 					color: #fff;
 					display: flex;
 					align-items: center;

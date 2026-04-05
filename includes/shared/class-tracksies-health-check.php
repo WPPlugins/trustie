@@ -588,26 +588,26 @@ class Tracksies_Health_Check {
 
 		// Scan plugin files for feature_enabled() calls.
 		$scan_dirs = array();
-		if ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
-			$scan_dirs['HQ'] = TRACKSIES_HQ_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
+			$scan_dirs['HQ'] = WP_PLUGIN_DIR . '/tracksies-hq/';
 		}
-		if ( defined( 'TRUSTIE_PRO_PLUGIN_DIR' ) ) {
-			$scan_dirs['Trustie Pro'] = TRUSTIE_PRO_PLUGIN_DIR;
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$scan_dirs['Trustie Pro'] = WP_PLUGIN_DIR . '/trustie-pro/';
 		}
-		if ( defined( 'TRUSTIE_PLUGIN_DIR' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$scan_dirs['Trustie Free'] = TRUSTIE_PLUGIN_DIR;
+		if ( defined( 'TRUSTIE_VERSION' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$scan_dirs['Trustie Free'] = WP_PLUGIN_DIR . '/trustie/';
 		}
-		if ( defined( 'TRACKSIES_SQUIZZIE_PLUGIN_DIR' ) ) {
-			$scan_dirs['Squizzie'] = TRACKSIES_SQUIZZIE_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
+			$scan_dirs['Squizzie'] = WP_PLUGIN_DIR . '/tracksies-squizzie/';
 		}
-		if ( defined( 'TRACKSIES_PIPESIE_PLUGIN_DIR' ) ) {
-			$scan_dirs['Pipesie'] = TRACKSIES_PIPESIE_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_PIPESIE_VERSION' ) ) {
+			$scan_dirs['Pipesie'] = WP_PLUGIN_DIR . '/tracksies-pipesie/';
 		}
-		if ( defined( 'TRACKSIES_PERKIE_PLUGIN_DIR' ) ) {
-			$scan_dirs['Perkie'] = TRACKSIES_PERKIE_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_PERKIE_VERSION' ) ) {
+			$scan_dirs['Perkie'] = WP_PLUGIN_DIR . '/tracksies-perks/';
 		}
-		if ( defined( 'TRACKSIES_PACKSIE_PLUGIN_DIR' ) ) {
-			$scan_dirs['Packsie'] = TRACKSIES_PACKSIE_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
+			$scan_dirs['Packsie'] = WP_PLUGIN_DIR . '/tracksies-packsie/';
 		}
 
 		$used_keys     = array();
@@ -623,12 +623,8 @@ class Tracksies_Health_Check {
 			$files_scanned += count( $php_files );
 
 			foreach ( $php_files as $file ) {
-				global $wp_filesystem;
-				if ( ! $wp_filesystem ) {
-					require_once ABSPATH . 'wp-admin/includes/file.php';
-					WP_Filesystem();
-				}
-				$content = $wp_filesystem ? $wp_filesystem->get_contents( $file ) : false;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file read for static analysis.
+				$content = file_get_contents( $file );
 				if ( false === $content ) {
 					continue;
 				}
@@ -714,7 +710,7 @@ class Tracksies_Health_Check {
 			$pdf_class_file = $ref->getFileName();
 		} catch ( \ReflectionException $e ) {
 			// Fall back to known path.
-			$pdf_class_file = defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ? TRACKSIES_HQ_PLUGIN_DIR . 'includes/hq/class-tracksies-pdf.php' : '';
+			$pdf_class_file = WP_PLUGIN_DIR . '/tracksies-hq/includes/hq/class-tracksies-pdf.php';
 		}
 
 		if ( ! $pdf_class_file || ! file_exists( $pdf_class_file ) ) {
@@ -728,12 +724,8 @@ class Tracksies_Health_Check {
 			return $results;
 		}
 
-		global $wp_filesystem;
-		if ( ! $wp_filesystem ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			WP_Filesystem();
-		}
-		$content = $wp_filesystem ? $wp_filesystem->get_contents( $pdf_class_file ) : false;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file read for static analysis.
+		$content = file_get_contents( $pdf_class_file );
 		if ( false === $content ) {
 			$results[] = self::result(
 				'PDF Cache',
@@ -1197,17 +1189,17 @@ class Tracksies_Health_Check {
 
 		// Scan for wp_ajax_ action registrations in admin classes.
 		$scan_dirs = array();
-		if ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
-			$scan_dirs['HQ'] = TRACKSIES_HQ_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
+			$scan_dirs['HQ'] = WP_PLUGIN_DIR . '/tracksies-hq/';
 		}
-		if ( defined( 'TRUSTIE_PRO_PLUGIN_DIR' ) ) {
-			$scan_dirs['Trustie Pro'] = TRUSTIE_PRO_PLUGIN_DIR;
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$scan_dirs['Trustie Pro'] = WP_PLUGIN_DIR . '/trustie-pro/';
 		}
-		if ( defined( 'TRUSTIE_PLUGIN_DIR' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$scan_dirs['Trustie Free'] = TRUSTIE_PLUGIN_DIR;
+		if ( defined( 'TRUSTIE_VERSION' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$scan_dirs['Trustie Free'] = WP_PLUGIN_DIR . '/trustie/';
 		}
-		if ( defined( 'TRACKSIES_SQUIZZIE_PLUGIN_DIR' ) ) {
-			$scan_dirs['Squizzie'] = TRACKSIES_SQUIZZIE_PLUGIN_DIR;
+		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
+			$scan_dirs['Squizzie'] = WP_PLUGIN_DIR . '/tracksies-squizzie/';
 		}
 
 		$total_handlers    = 0;
@@ -1222,12 +1214,8 @@ class Tracksies_Health_Check {
 			$php_files = self::glob_recursive( $dir, '*.php' );
 
 			foreach ( $php_files as $file ) {
-				global $wp_filesystem;
-				if ( ! $wp_filesystem ) {
-					require_once ABSPATH . 'wp-admin/includes/file.php';
-					WP_Filesystem();
-				}
-				$content = $wp_filesystem ? $wp_filesystem->get_contents( $file ) : false;
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Static analysis.
+				$content = file_get_contents( $file );
 				if ( false === $content ) {
 					continue;
 				}

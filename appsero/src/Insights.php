@@ -1,6 +1,10 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals, WordPress.DB.DirectDatabaseQuery -- Third-party Appsero SDK (vendor-prefixed).
+namespace Trustie_Vendor\Appsero;
 
-namespace Appsero;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Appsero Insights
@@ -58,7 +62,7 @@ class Insights {
             $client = new Client( $client, $name, $file );
         }
 
-        if ( is_object( $client ) && is_a( $client, 'Appsero\Client' ) ) {
+        if ( is_object( $client ) && is_a( $client, 'Trustie_Vendor\Appsero\Client' ) ) {
             $this->client = $client;
         }
     }
@@ -163,10 +167,10 @@ class Insights {
 
         add_action( 'admin_init', array( $this, 'handle_optin_optout' ) );
 
-        add_action( 'wp_ajax_' . $this->client->slug . '_submit-uninstall-reason', array( $this, 'uninstall_reason_submission' ) );
+        add_action( 'wp_ajax_' . 'trustie_submit-uninstall-reason', array( $this, 'uninstall_reason_submission' ) );
 
         add_filter( 'cron_schedules', array( $this, 'add_weekly_schedule' ) );
-        add_action( $this->client->slug . '_tracker_send_event', array( $this, 'send_tracking_data' ) );
+        add_action( 'trustie_tracker_send_event', array( $this, 'send_tracking_data' ) );
     }
 
     /**
@@ -192,7 +196,7 @@ class Insights {
 
         $response = $this->client->send_request( $tracking_data, 'track' );
 
-        update_option( $this->client->slug . '_tracking_last_send', time() );
+        update_option( 'trustie_tracking_last_send', time() );
     }
 
     /**
@@ -272,15 +276,15 @@ class Insights {
         }
 
         // Check if tracking was previously skipped.
-        $skipped = get_option( $this->client->slug . '_tracking_skipped' );
+        $skipped = get_option( 'trustie_tracking_skipped' );
 
         if ( 'yes' === $skipped ) {
-            delete_option( $this->client->slug . '_tracking_skipped' );
+            delete_option( 'trustie_tracking_skipped' );
 
             $data['tracking_skipped'] = true;
         }
 
-        return apply_filters( $this->client->slug . '_tracker_data', $data );
+        return apply_filters( 'trustie_tracker_data', $data );
     }
 
     /**
@@ -328,7 +332,7 @@ class Insights {
      * @return bool
      */
     public function tracking_allowed() {
-        $allow_tracking = get_option( $this->client->slug . '_allow_tracking', 'no' );
+        $allow_tracking = get_option( 'trustie_allow_tracking', 'no' );
 
         return 'yes' === $allow_tracking;
     }
@@ -339,7 +343,7 @@ class Insights {
      * @return false|string
      */
     private function get_last_send() {
-        return get_option( $this->client->slug . '_tracking_last_send', false );
+        return get_option( 'trustie_tracking_last_send', false );
     }
 
     /**
@@ -348,7 +352,7 @@ class Insights {
      * @return bool
      */
     public function notice_dismissed() {
-        $hide_notice = get_option( $this->client->slug . '_tracking_notice', null );
+        $hide_notice = get_option( 'trustie_tracking_notice', null );
 
         if ( 'hide' === $hide_notice ) {
             return true;
@@ -375,7 +379,7 @@ class Insights {
             $is_local = true;
         }
 
-        return apply_filters( 'appsero_is_local', $is_local );
+        return apply_filters( 'trustie_appsero_is_local', $is_local );
     }
 
     /**
@@ -384,7 +388,7 @@ class Insights {
      * @return void
      */
     private function schedule_event() {
-        $hook_name = wp_unslash( $this->client->slug . '_tracker_send_event' );
+        $hook_name = wp_unslash( 'trustie_tracker_send_event' );
 
         if ( ! wp_next_scheduled( $hook_name ) ) {
             wp_schedule_event( time(), 'weekly', $hook_name );
@@ -397,7 +401,7 @@ class Insights {
      * @return void
      */
     private function clear_schedule_event() {
-        wp_clear_scheduled_hook( $this->client->slug . '_tracker_send_event' );
+        wp_clear_scheduled_hook( 'trustie_tracker_send_event' );
     }
 
     /**
@@ -418,13 +422,13 @@ class Insights {
             return;
         }
 
-        $optin_url  = wp_nonce_url( add_query_arg( $this->client->slug . '_tracker_optin', 'true' ), '_wpnonce' );
-        $optout_url = wp_nonce_url( add_query_arg( $this->client->slug . '_tracker_optout', 'true' ), '_wpnonce' );
+        $optin_url  = wp_nonce_url( add_query_arg( 'trustie_tracker_optin', 'true' ), '_wpnonce' );
+        $optout_url = wp_nonce_url( add_query_arg( 'trustie_tracker_optout', 'true' ), '_wpnonce' );
 
         if ( empty( $this->notice ) ) {
             $notice = sprintf(
                 $this->client->__trans( 'Want to help make <strong>%1$s</strong> even more awesome? Allow %1$s to collect diagnostic data and usage information.' ),
-                $this->client->name
+                esc_html( $this->client->name )
             );
         } else {
             $notice = $this->notice;
@@ -432,9 +436,9 @@ class Insights {
 
         $policy_url = 'https://appsero.com/privacy-policy/';
 
-        $notice .= ' (<a class="' . $this->client->slug . '-insights-data-we-collect" href="#">' . $this->client->__trans( 'what we collect' ) . '</a>)';
-        $notice .= '<p class="description" style="display:none;">' . implode( ', ', $this->data_we_collect() ) . '. ';
-        $notice .= 'We are using <em>Appsero</em> to collect your data. <a href="' . $policy_url . '" target="_blank">Learn more</a> &#8599;</p>';
+        $notice .= ' (<a class="' . esc_attr( $this->client->slug ) . '-insights-data-we-collect" href="#">' . esc_html( $this->client->__trans( 'what we collect' ) ) . '</a>)';
+        $notice .= '<p class="description" style="display:none;">' . esc_html( implode( ', ', $this->data_we_collect() ) ) . '. ';
+        $notice .= 'We are using Appsero to collect your data. <a href="' . esc_url( $policy_url ) . '" target="_blank">Learn more</a> &nearr;</p>';
 
         echo '<div class="updated"><p>';
         echo wp_kses_post( $notice );
@@ -443,11 +447,11 @@ class Insights {
         echo '&nbsp;<a href="' . esc_url( $optout_url ) . '" class="button-secondary button-large">' . esc_html( $this->client->__trans( 'No thanks' ) ) . '</a>';
         echo '</p></div>';
 
-        echo "<script type='text/javascript'>jQuery('." . esc_js( $this->client->slug ) . "-insights-data-we-collect').on('click', function(e) {
-                e.preventDefault();
-                jQuery(this).parents('.updated').find('p.description').slideToggle('fast');
-            });
-            </script>";
+        $inline_js = "jQuery('." . esc_js( $this->client->slug ) . "-insights-data-we-collect').on('click', function(e) {"
+            . "e.preventDefault();"
+            . "jQuery(this).parents('.updated').find('p.description').slideToggle('fast');"
+            . "});";
+        wp_add_inline_script( 'jquery', $inline_js );
     }
 
     /**
@@ -462,12 +466,12 @@ class Insights {
 
         if ( $this->is_optin_request() ) {
             $this->optin();
-            $this->handle_redirection( $this->client->slug . '_tracker_optin' );
+            $this->handle_redirection( 'trustie_tracker_optin' );
         }
 
         if ( $this->is_optout_request() ) {
             $this->optout();
-            $this->handle_redirection( $this->client->slug . '_tracker_optout' );
+            $this->handle_redirection( 'trustie_tracker_optout' );
         }
     }
 
@@ -477,7 +481,7 @@ class Insights {
      * @return bool
      */
     private function is_valid_request() {
-        return isset( $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_key( $_GET['_wpnonce'] ), '_wpnonce' );
+        return isset( $_GET['_wpnonce'] ) && wp_verify_nonce( sanitize_key( wp_unslash( $_GET['_wpnonce'] ) ), '_wpnonce' );
     }
 
     /**
@@ -495,7 +499,8 @@ class Insights {
      * @return bool
      */
     private function is_optin_request() {
-        return isset( $_GET[ $this->client->slug . '_tracker_optin' ] ) && 'true' === $_GET[ $this->client->slug . '_tracker_optin' ];
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Appsero SDK opt-in/opt-out via URL parameter.
+        return isset( $_GET[ 'trustie_tracker_optin' ] ) && 'true' === sanitize_text_field( wp_unslash( $_GET[ 'trustie_tracker_optin' ] ) );
     }
 
     /**
@@ -504,7 +509,8 @@ class Insights {
      * @return bool
      */
     private function is_optout_request() {
-        return isset( $_GET[ $this->client->slug . '_tracker_optout' ] ) && 'true' === $_GET[ $this->client->slug . '_tracker_optout' ];
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Appsero SDK opt-in/opt-out via URL parameter.
+        return isset( $_GET[ 'trustie_tracker_optout' ] ) && 'true' === sanitize_text_field( wp_unslash( $_GET[ 'trustie_tracker_optout' ] ) );
     }
 
     /**
@@ -552,14 +558,14 @@ class Insights {
      * @return void
      */
     public function optin() {
-        update_option( $this->client->slug . '_allow_tracking', 'yes' );
-        update_option( $this->client->slug . '_tracking_notice', 'hide' );
+        update_option( 'trustie_allow_tracking', 'yes' );
+        update_option( 'trustie_tracking_notice', 'hide' );
 
         $this->clear_schedule_event();
         $this->schedule_event();
         $this->send_tracking_data();
 
-        do_action( $this->client->slug . '_tracker_optin', $this->get_tracking_data() );
+        do_action( 'trustie_tracker_optin', $this->get_tracking_data() );
     }
 
     /**
@@ -568,14 +574,14 @@ class Insights {
      * @return void
      */
     public function optout() {
-        update_option( $this->client->slug . '_allow_tracking', 'no' );
-        update_option( $this->client->slug . '_tracking_notice', 'hide' );
+        update_option( 'trustie_allow_tracking', 'no' );
+        update_option( 'trustie_tracking_notice', 'hide' );
 
         $this->send_tracking_skipped_request();
 
         $this->clear_schedule_event();
 
-        do_action( $this->client->slug . '_tracker_optout' );
+        do_action( 'trustie_tracker_optout' );
     }
 
     /**
@@ -657,7 +663,7 @@ class Insights {
      */
     private function get_all_plugins() {
         if ( ! function_exists( 'get_plugins' ) ) {
-            include ABSPATH . '/wp-admin/includes/plugin.php';
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
         $plugins             = get_plugins();
@@ -722,7 +728,7 @@ class Insights {
     public function add_weekly_schedule( $schedules ) {
         $schedules['weekly'] = array(
             'interval' => DAY_IN_SECONDS * 7,
-            'display'  => __( 'Once Weekly', 'appsero' ),
+            'display'  => __( 'Once Weekly', 'trustie' ),
         );
 
         return $schedules;
@@ -734,19 +740,19 @@ class Insights {
      * @return void
      */
     public function activate_plugin() {
-        $allowed = get_option( $this->client->slug . '_allow_tracking', 'no' );
+        $allowed = get_option( 'trustie_allow_tracking', 'no' );
 
         if ( 'yes' !== $allowed ) {
             return;
         }
 
-        $hook_name = $this->client->slug . '_tracker_send_event';
+        $hook_name = 'trustie_tracker_send_event';
 
         if ( ! wp_next_scheduled( $hook_name ) ) {
             wp_schedule_event( time(), 'weekly', $hook_name );
         }
 
-        delete_option( $this->client->slug . '_tracking_last_send' );
+        delete_option( 'trustie_tracking_last_send' );
 
         $this->send_tracking_data( true );
     }
@@ -760,11 +766,11 @@ class Insights {
         $this->clear_schedule_event();
 
         if ( 'theme' === $this->client->type ) {
-            delete_option( $this->client->slug . '_tracking_last_send' );
-            delete_option( $this->client->slug . '_allow_tracking' );
+            delete_option( 'trustie_tracking_last_send' );
+            delete_option( 'trustie_allow_tracking' );
         }
 
-        delete_option( $this->client->slug . '_tracking_notice' );
+        delete_option( 'trustie_tracking_notice' );
     }
 
     /**
@@ -776,7 +782,7 @@ class Insights {
      */
     public function plugin_action_links( $links ) {
         if ( array_key_exists( 'deactivate', $links ) ) {
-            $links['deactivate'] = str_replace( '<a', '<a class="' . $this->client->slug . '-deactivate-link"', $links['deactivate'] );
+            $links['deactivate'] = str_replace( '<a', '<a class="' . esc_attr( $this->client->slug ) . '-deactivate-link"', $links['deactivate'] );
         }
 
         return $links;
@@ -842,11 +848,11 @@ class Insights {
      * @return void
      */
     public function uninstall_reason_submission() {
-        if ( ! isset( $_POST['nonce'] ) ) {
+        if ( ! isset( $_POST['nonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified below.
             return;
         }
 
-        if ( ! isset( $_POST['reason_id'] ) ) {
+        if ( ! isset( $_POST['reason_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified below.
             wp_send_json_error();
         }
 
@@ -867,7 +873,7 @@ class Insights {
         /*
          * Fire after the plugin _uninstall_reason_submitted
          */
-        do_action( $this->client->slug . '_uninstall_reason_submitted', $data );
+        do_action( 'trustie_uninstall_reason_submitted', $data );
 
         wp_send_json_success();
     }
@@ -886,10 +892,10 @@ class Insights {
 
         $this->deactivation_modal_styles();
         $reasons        = $this->get_uninstall_reasons();
-        $custom_reasons = apply_filters( 'appsero_custom_deactivation_reasons', [], $this->client );
+        $custom_reasons = apply_filters( 'trustie_appsero_custom_deactivation_reasons', [], $this->client );
         ?>
 
-        <div class="wd-dr-modal" id="<?php echo $this->client->slug; ?>-wd-dr-modal">
+        <div class="wd-dr-modal" id="<?php echo esc_attr( $this->client->slug ); ?>-wd-dr-modal">
             <div class="wd-dr-modal-wrap">
                 <div class="wd-dr-modal-header">
                     <h3> <?php $this->client->_etrans( 'Goodbyes are always hard. If you have a moment, please let us know how we can improve.' ); ?> </h3>
@@ -900,9 +906,9 @@ class Insights {
                         <?php foreach ( $reasons as $reason ) { ?>
                             <li data-placeholder="<?php echo esc_attr( $reason['placeholder'] ); ?>">
                                 <label>
-                                    <input type="radio" name="selected-reason" value="<?php echo $reason['id']; ?>">
-                                    <div class="wd-de-reason-icon"><?php echo $reason['icon']; ?></div>
-                                    <div class="wd-de-reason-text"><?php echo $reason['text']; ?></div>
+                                    <input type="radio" name="selected-reason" value="<?php echo esc_attr( $reason['id'] ); ?>">
+                                    <div class="wd-de-reason-icon"><?php echo wp_kses( $reason['icon'], array( 'svg' => array( 'xmlns' => array(), 'viewbox' => array(), 'fill' => array(), 'width' => array(), 'height' => array() ), 'path' => array( 'd' => array(), 'fill' => array() ), 'g' => array(), 'circle' => array( 'cx' => array(), 'cy' => array(), 'r' => array(), 'fill' => array() ) ) ); ?></div>
+                                    <div class="wd-de-reason-text"><?php echo esc_html( $reason['text'] ); ?></div>
                                 </label>
                             </li>
                         <?php } ?>
@@ -912,9 +918,9 @@ class Insights {
                             <?php foreach ( $custom_reasons as $reason ) { ?>
                                 <li data-placeholder="<?php echo esc_attr( $reason['placeholder'] ); ?>" data-customreason="true">
                                     <label>
-                                        <input type="radio" name="selected-reason" value="<?php echo $reason['id']; ?>">
-                                        <div class="wd-de-reason-icon"><?php echo $reason['icon']; ?></div>
-                                        <div class="wd-de-reason-text"><?php echo $reason['text']; ?></div>
+                                        <input type="radio" name="selected-reason" value="<?php echo esc_attr( $reason['id'] ); ?>">
+                                        <div class="wd-de-reason-icon"><?php echo wp_kses( $reason['icon'], array( 'svg' => array( 'xmlns' => array(), 'viewbox' => array(), 'fill' => array(), 'width' => array(), 'height' => array() ), 'path' => array( 'd' => array(), 'fill' => array() ), 'g' => array(), 'circle' => array( 'cx' => array(), 'cy' => array(), 'r' => array(), 'fill' => array() ) ) ); ?></div>
+                                        <div class="wd-de-reason-text"><?php echo esc_html( $reason['text'] ); ?></div>
                                     </label>
                                 </li>
                             <?php } ?>
@@ -923,10 +929,12 @@ class Insights {
                     <div class="wd-dr-modal-reason-input"><textarea></textarea></div>
                     <p class="wd-dr-modal-reasons-bottom">
                         <?php
-                        echo sprintf(
-                            $this->client->__trans( 'We share your data with <a href="%1$s" target="_blank">Appsero</a> to troubleshoot problems &amp; make product improvements. <a href="%2$s" target="_blank">Learn more</a> &#8599;' ),
-                            esc_url( 'https://appsero.com/' ),
-                            esc_url( 'https://appsero.com/privacy-policy' )
+                        echo wp_kses_post(
+                            sprintf(
+                                $this->client->__trans( 'We share your data with <a href="%1$s" target="_blank">Appsero</a> to troubleshoot problems &amp; make product improvements. <a href="%2$s" target="_blank">Learn more</a> &nearr;' ),
+                                esc_url( 'https://appsero.com/' ),
+                                esc_url( 'https://appsero.com/privacy-policy' )
+                            )
                         );
                         ?>
                     </p>
@@ -940,88 +948,22 @@ class Insights {
             </div>
         </div>
 
-        <script type="text/javascript">
-            (function($) {
-                $(function() {
-                    var modal = $('#<?php echo $this->client->slug; ?>-wd-dr-modal');
-                    var deactivateLink = '';
+        <?php
+        $appsero_assets_url = plugin_dir_url( $this->client->file ) . 'appsero/assets/';
 
-                    // Open modal
-                    $('#the-list').on('click', 'a.<?php echo $this->client->slug; ?>-deactivate-link', function(e) {
-                        e.preventDefault();
+        wp_enqueue_script(
+            'trustie-appsero-deactivation',
+            $appsero_assets_url . 'js/appsero-deactivation.js',
+            array( 'jquery' ),
+            $this->client->project_version,
+            true
+        );
 
-                        modal.addClass('modal-active');
-                        deactivateLink = $(this).attr('href');
-                        modal.find('a.dont-bother-me').attr('href', deactivateLink).css('float', 'left');
-                    });
-
-                    // Close modal; Cancel
-                    modal.on('click', 'button.wd-dr-cancel-modal', function(e) {
-                        e.preventDefault();
-                        modal.removeClass('modal-active');
-                    });
-
-                    // Reason change
-                    modal.on('click', 'input[type="radio"]', function() {
-                        var parent = $(this).parents('li');
-                        var isCustomReason = parent.data('customreason');
-                        var inputValue = $(this).val();
-
-                        if (isCustomReason) {
-                            $('ul.wd-de-reasons.wd-de-others-reasons li').removeClass('wd-de-reason-selected');
-                        } else {
-                            $('ul.wd-de-reasons li').removeClass('wd-de-reason-selected');
-
-                            if ( "other" !== inputValue ) {
-                                $('ul.wd-de-reasons.wd-de-others-reasons').css('display', 'none');
-                            }
-                        }
-
-                        // Show if has custom reasons
-                        if ( "other" === inputValue ) {
-                            $('ul.wd-de-reasons.wd-de-others-reasons').css('display', 'flex');
-                        }
-
-                        parent.addClass('wd-de-reason-selected');
-                        $('.wd-dr-modal-reason-input').show();
-
-                        $('.wd-dr-modal-reason-input textarea').attr('placeholder', parent.data('placeholder')).focus();
-                    });
-
-                    // Submit response
-                    modal.on('click', 'button.wd-dr-submit-modal', function(e) {
-                        e.preventDefault();
-
-                        var button = $(this);
-
-                        if (button.hasClass('disabled')) {
-                            return;
-                        }
-
-                        var $radio = $('input[type="radio"]:checked', modal);
-                        var $input = $('.wd-dr-modal-reason-input textarea');
-
-                        $.ajax({
-                            url: ajaxurl,
-                            type: 'POST',
-                            data: {
-                                nonce: '<?php echo wp_create_nonce( 'appsero-security-nonce' ); ?>',
-                                action: '<?php echo $this->client->slug; ?>_submit-uninstall-reason',
-                                reason_id: (0 === $radio.length) ? 'none' : $radio.val(),
-                                reason_info: (0 !== $input.length) ? $input.val().trim() : ''
-                            },
-                            beforeSend: function() {
-                                button.addClass('disabled');
-                                button.text('Processing...');
-                            },
-                            complete: function() {
-                                window.location.href = deactivateLink;
-                            }
-                        });
-                    });
-                });
-            }(jQuery));
-        </script>
+        wp_localize_script( 'trustie-appsero-deactivation', 'trustieAppseroDeactivation', array(
+            'slug'  => $this->client->slug,
+            'nonce' => wp_create_nonce( 'appsero-security-nonce' ),
+        ) );
+        ?>
 
 		<?php
     }
@@ -1083,7 +1025,7 @@ class Insights {
      * Send request to appsero if user skip to send tracking data
      */
     private function send_tracking_skipped_request() {
-        $skipped = get_option( $this->client->slug . '_tracking_skipped' );
+        $skipped = get_option( 'trustie_tracking_skipped' );
 
         $data = [
             'hash'               => $this->client->hash,
@@ -1093,199 +1035,23 @@ class Insights {
         if ( $skipped === 'yes' ) {
             $data['previously_skipped'] = true;
         } else {
-            update_option( $this->client->slug . '_tracking_skipped', 'yes' );
+            update_option( 'trustie_tracking_skipped', 'yes' );
         }
 
         $this->client->send_request( $data, 'tracking-skipped' );
     }
 
     /**
-     * Deactivation modal styles
+     * Deactivation modal styles — enqueues external CSS file.
      */
     private function deactivation_modal_styles() {
-        ?>
-        <style type="text/css">
-            .wd-dr-modal {
-                position: fixed;
-                z-index: 99999;
-                top: 0;
-                right: 0;
-                bottom: 0;
-                left: 0;
-                background: rgba(0, 0, 0, 0.5);
-                display: none;
-                box-sizing: border-box;
-                overflow: scroll;
-            }
+        $appsero_assets_url = plugin_dir_url( $this->client->file ) . 'appsero/assets/';
 
-            .wd-dr-modal * {
-                box-sizing: border-box;
-            }
-
-            .wd-dr-modal.modal-active {
-                display: block;
-            }
-
-            .wd-dr-modal-wrap {
-                max-width: 870px;
-                width: 100%;
-                position: relative;
-                margin: 10% auto;
-                background: #fff;
-            }
-
-            .wd-dr-modal-header {
-                border-bottom: 1px solid #E8E8E8;
-                padding: 20px 20px 18px 20px;
-            }
-
-            .wd-dr-modal-header h3 {
-                line-height: 1.8;
-                margin: 0;
-                color: #4A5568;
-            }
-
-            .wd-dr-modal-body {
-                padding: 5px 20px 20px 20px;
-            }
-
-            .wd-dr-modal-body .reason-input {
-                margin-top: 5px;
-                margin-left: 20px;
-            }
-
-            .wd-dr-modal-footer {
-                border-top: 1px solid #E8E8E8;
-                padding: 20px;
-                text-align: right;
-            }
-
-            .wd-dr-modal-reasons-bottom {
-                margin: 0;
-            }
-
-            ul.wd-de-reasons {
-                display: flex;
-                margin: 0 -5px 0 -5px;
-                padding: 15px 0 20px 0;
-            }
-
-            ul.wd-de-reasons.wd-de-others-reasons {
-                padding-top: 0;
-                display: none;
-            }
-
-            ul.wd-de-reasons li {
-                padding: 0 5px;
-                margin: 0;
-                width: 14.26%;
-            }
-
-            ul.wd-de-reasons label {
-                position: relative;
-                border: 1px solid #E8E8E8;
-                border-radius: 4px;
-                display: block;
-                text-align: center;
-                height: 100%;
-                padding: 15px 3px 8px 3px;
-            }
-
-            ul.wd-de-reasons label:after {
-                width: 0;
-                height: 0;
-                border-left: 8px solid transparent;
-                border-right: 8px solid transparent;
-                border-top: 10px solid #3B86FF;
-                position: absolute;
-                left: 50%;
-                top: 100%;
-                margin-left: -8px;
-            }
-
-            ul.wd-de-reasons label input[type="radio"] {
-                position: absolute;
-                left: 0;
-                right: 0;
-                visibility: hidden;
-            }
-
-            .wd-de-reason-text {
-                color: #4A5568;
-                font-size: 13px;
-            }
-
-            .wd-de-reason-icon {
-                margin-bottom: 7px;
-            }
-
-            ul.wd-de-reasons li.wd-de-reason-selected label {
-                background-color: #3B86FF;
-                border-color: #3B86FF;
-            }
-
-            li.wd-de-reason-selected .wd-de-reason-icon svg,
-            li.wd-de-reason-selected .wd-de-reason-icon svg g {
-                fill: #fff;
-            }
-
-            li.wd-de-reason-selected .wd-de-reason-text {
-                color: #fff;
-            }
-
-            ul.wd-de-reasons li.wd-de-reason-selected label:after {
-                content: "";
-            }
-
-            .wd-dr-modal-reason-input {
-                margin-bottom: 15px;
-                display: none;
-            }
-
-            .wd-dr-modal-reason-input textarea {
-                background: #FAFAFA;
-                border: 1px solid #287EB8;
-                border-radius: 4px;
-                width: 100%;
-                height: 100px;
-                color: #524242;
-                font-size: 13px;
-                line-height: 1.4;
-                padding: 11px 15px;
-                resize: none;
-            }
-
-            .wd-dr-modal-reason-input textarea:focus {
-                outline: 0 none;
-                box-shadow: 0 0 0;
-            }
-
-            .wd-dr-button-secondary,
-            .wd-dr-button-secondary:hover {
-                border: 1px solid #EBEBEB;
-                border-radius: 3px;
-                font-size: 13px;
-                line-height: 1.5;
-                color: #718096;
-                padding: 5px 12px;
-                cursor: pointer;
-                background-color: transparent;
-                text-decoration: none;
-            }
-
-            .wd-dr-submit-modal,
-            .wd-dr-submit-modal:hover {
-                border: 1px solid #3B86FF;
-                background-color: #3B86FF;
-                border-radius: 3px;
-                font-size: 13px;
-                line-height: 1.5;
-                color: #fff;
-                padding: 5px 12px;
-                cursor: pointer;
-                margin-left: 4px;
-            }
-        </style>
-        <?php
+        wp_enqueue_style(
+            'trustie-appsero-deactivation',
+            $appsero_assets_url . 'css/appsero-deactivation.css',
+            array(),
+            $this->client->project_version
+        );
     }
 }

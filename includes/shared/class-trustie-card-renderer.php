@@ -301,6 +301,22 @@ class Trustie_Card_Renderer {
 				</span>
 				<?php
 				break;
+
+			case 'trustpilot':
+				$star_url = '';
+				if ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
+					$star_url = TRUSTIE_PRO_PLUGIN_URL . 'assets/images/trustpilot-star.svg';
+				}
+				?>
+				<span class="trustie-review-card__source trustie-review-card__source--trustpilot" title="<?php esc_attr_e( 'Trustpilot Review', 'trustie' ); ?>">
+					<?php if ( $star_url ) : ?>
+						<img src="<?php echo esc_url( $star_url ); ?>" alt="Trustpilot" width="14" height="14">
+					<?php else : ?>
+						<i class="fa-solid fa-star-half-stroke"></i>
+					<?php endif; ?>
+				</span>
+				<?php
+				break;
 		}
 	}
 

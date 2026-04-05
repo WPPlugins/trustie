@@ -1,208 +1,170 @@
 === Trustie ===
 Contributors: tracksies
-Tags: reviews, testimonials, woocommerce reviews, google reviews, star ratings
+Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.9
+Stable tag: 1.1.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Reviews, testimonials, and Google Business reviews for WordPress & WooCommerce. Self-hosted. Free forever. Your data stays yours.
+Reviews, testimonials, and Google reviews for WordPress. Works with or without WooCommerce.
 
 == Description ==
 
-**Trustie brings reviews, testimonials, and Google Business reviews to any WordPress site.**
-
-Use it standalone for testimonials and Google reviews — no WooCommerce needed. Or pair it with WooCommerce for product reviews, star ratings, and automated review request emails. Everything stored in your database, on your server.
-
-Trustie is the free foundation of the [Tracksies](https://tracksies.com) plugin family — and it's a proper plugin, not a free-tier trap. No feature limits. No "upgrade to unlock." No monthly fees. Just reviews that work.
+Trustie brings reviews, testimonials, and Google Business reviews to any WordPress site. Use it standalone for testimonials and Google reviews, or pair it with WooCommerce for product reviews, star ratings, and review request emails.
 
 = Works Without WooCommerce =
 
-* **Google Reviews** — Display your Google Business reviews with star ratings, author names, and schema markup for rich results
-* **Testimonials** — Collect testimonials through a customisable form. Display in grid, list, masonry, or slider layouts
-* **Floating Widget** — A slide-out panel showing your latest reviews from all sources on every page
-* **Reviews Page** — A dedicated /reviews/ page with tabs, filtering, and pagination. Works automatically
-* **Visual Designer** — Customise colours, star styles, and branding from Trustie > Designer. Detects colours from your active theme
+* **Google Reviews** — Display your Google Business reviews with star ratings, author names, and a "View on Google" link. Outputs JSON-LD schema for search engine rich results.
+* **Testimonials** — Collect customer testimonials through a customizable form. Display them in grid, list, masonry, or slider layouts. Auto-approve above a rating threshold or moderate manually.
+* **Floating Widget** — A slide-out panel that shows your latest reviews from all sources on every page.
+* **Reviews Page** — A dedicated `/reviews/` page with tabs, filtering, and pagination. Works automatically — no WooCommerce needed.
+* **Visual Designer** — Customize colors, star styles, and branding from Trustie > Designer.
 
 = With WooCommerce =
 
 Everything above, plus:
 
-* **Product Reviews** — Replace WooCommerce's default reviews with better-looking cards, star summaries, and rating breakdowns
-* **Star Ratings** — Display average ratings anywhere with shortcodes. Lightweight loop stars for product archives
-* **Review Request Emails** — Automatically email customers after purchase asking for a review
-* **Convert Comments to Reviews** — Turn existing WordPress product comments into star-rated reviews
-* **Sync Product Ratings** — Recalculate averages and counts across all products
+* **Product Reviews** — Replace WooCommerce's default reviews with better-looking cards, star summaries, and rating breakdowns.
+* **Star Ratings** — Display average ratings anywhere with shortcodes. Lightweight loop stars for product archives.
+* **Review Request Emails** — Automatically email customers after purchase asking for a review.
+* **Convert Comments to Reviews** — Turn existing WordPress product comments into star-rated WooCommerce reviews with a configurable default rating.
+* **Sync Product Ratings** — Recalculate average ratings and review counts across all products.
 
 = Import Tools =
 
-* **Import Testimonials** — Auto-detects and imports from Strong Testimonials, Easy Testimonials, and Starter Templates
-* **Convert Product Comments** — One-click conversion from product comments to proper star-rated reviews
+* **Import Testimonials** — Automatically detects and imports testimonials from Strong Testimonials, Easy Testimonials, and Starter Templates. Originals can be kept or removed.
+* **Convert Product Comments** — If you have product comments from before WooCommerce reviews were enabled, convert them to proper reviews with star ratings in one click.
 
 = Accessibility =
 
-Trustie is built with accessibility in mind: keyboard navigation, visible focus indicators, screen reader announcements for form submissions and content loading, and descriptive labels on interactive controls. We test against WCAG guidelines and actively work to improve accessibility with every update.
+Trustie meets WCAG 2.1 AA standards: keyboard navigation, visible focus indicators, screen reader announcements for form submissions and content loading, and descriptive labels on all interactive controls.
 
 = Shortcodes =
 
-**Google Reviews (no WooCommerce needed)**
+**Google Reviews** (no WooCommerce needed)
 
-* `[trustie_google_reviews]` — Display your Google Business reviews with aggregate rating and schema markup
+`[trustie_google_reviews]` — Display your Google Business reviews with aggregate rating and schema markup. Requires a Google API key and Place ID (Settings > Google Reviews).
 
-**Testimonials (no WooCommerce needed)**
+**Testimonials** (no WooCommerce needed)
 
-* `[trustie_testimonials]` — Display testimonials in grid, list, or masonry layout
-* `[trustie_testimonial_form]` — Customer testimonial submission form
-* `[trustie_testimonial_slider]` — Auto-advancing testimonial carousel
-* `[trustie_testimonial_grid]` — Grid layout wrapper
+`[trustie_testimonials]` — Display testimonials in grid, list, or masonry layout.
+`[trustie_testimonial_form]` — Customer testimonial submission form.
+`[trustie_testimonial_slider]` — Auto-advancing testimonial carousel.
+`[trustie_testimonial_grid]` — Convenience grid layout wrapper.
 
-**Product Reviews (WooCommerce required)**
+**Product Reviews** (WooCommerce required)
 
-* `[trustie_reviews]` — Reviews for a specific product with optional form and summary
-* `[trustie_all_reviews]` — Reviews from all products in a grid
-* `[trustie_reviews_page]` — Full reviews page with pagination
-* `[trustie_review_form]` — Standalone review submission form
-* `[trustie_rating]` — Average star rating for a product
-* `[trustie_rating_badge]` — Compact rating badge (stars + count)
-* `[trustie_loop_stars]` — Lightweight stars for product archives
+`[trustie_reviews]` — Reviews for a specific product with optional form and summary.
+`[trustie_all_reviews]` — Reviews from all products in a grid.
+`[trustie_reviews_page]` — Full reviews page with pagination.
+`[trustie_review_form]` — Standalone review submission form.
+`[trustie_rating]` — Average star rating for a product.
+`[trustie_rating_badge]` — Compact rating badge (stars + count in one line).
+`[trustie_loop_stars]` — Lightweight stars optimized for product archives.
 
-Every shortcode accepts optional attributes for customisation. See the [shortcode reference](https://docs.tracksies.com/docs/trustie-free/using-trustie/shortcode-reference/) for full details.
+Every shortcode accepts optional attributes for customization. See the [shortcode reference](https://doc.tracksies.com/docs/trustie-free/shortcode-reference/) for full details.
 
-= Part of the Tracksies Family =
+= Premium Add-ons =
 
-Trustie is the free starting point. When you're ready for more, the rest of the family is here:
+* **Trustie Pro** — Photo reviews, custom review forms, advanced filtering, enhanced widget controls.
+* **Tracksies HQ** — Customer intelligence, order management, badges, email templates.
 
-* **Trustie Pro** — Photo reviews, Q&A, custom forms, multi-step email sequences, import from Judge.me/Yotpo/Stamped, Google Merchant feed
-* **Tracksies HQ** — Customer intelligence, order management, priority rules, returns, branded emails and PDF invoices
-* **Packsie** — Warehouse dashboard and staff management
-* **Perkie** — Loyalty points, VIP tiers, referrals
-* **Squizzie** — Analytics, Google integrations, branded PDF reports
-* **Pipesie** — CRM and pipeline for service businesses
-
-Every Tracksie connects to every other Tracksie. Your review data flows into customer profiles, informs loyalty tiers, feeds analytics — automatically.
-
-Visit [tracksies.com](https://tracksies.com) to meet the family.
-
-= Documentation =
-
-Full documentation is available at [docs.tracksies.com](https://docs.tracksies.com/docs/trustie-free/).
+Visit [tracksies.com](https://tracksies.com) to learn more.
 
 == Installation ==
 
-1. Upload the `trustie` folder to `/wp-content/plugins/` or install directly from the WordPress plugin directory
-2. Activate the plugin through the Plugins menu in WordPress
-3. Go to **Trustie > Settings** to configure your preferences
-4. For Google Reviews: add your API key and Place ID in **Settings > Google Reviews**
-5. Use shortcodes to display reviews and testimonials on any page or post
-
-For detailed setup instructions, see the [installation guide](https://docs.tracksies.com/docs/trustie-free/getting-started/installation/).
+1. Upload the plugin files to `/wp-content/plugins/trustie/` or install through the WordPress plugin screen.
+2. Activate the plugin through the 'Plugins' screen in WordPress.
+3. For Google reviews: Go to Trustie > Settings > Google Reviews and enter your API key and Place ID.
+4. For testimonials: Add `[trustie_testimonials]` and `[trustie_testimonial_form]` to any page.
+5. For product reviews: Ensure WooCommerce is installed and activated.
+6. Customize colors and branding in Trustie > Designer.
 
 == Frequently Asked Questions ==
 
 = Does this work without WooCommerce? =
 
-Yes. Trustie works on any WordPress site. You get testimonials, Google Reviews, the floating widget, the reviews page, and the visual designer — no WooCommerce required. WooCommerce adds product reviews, star ratings, and review request emails.
+Yes. Google reviews, testimonials, the floating widget, and the reviews page all work without WooCommerce. Product review features (star ratings, review lists, review forms) require WooCommerce.
 
 = How do I show Google reviews? =
 
-Add your Google API key and Place ID in Trustie > Settings > Google Reviews, then use the `[trustie_google_reviews]` shortcode on any page. Full setup guide: [Connecting Google Reviews](https://docs.tracksies.com/docs/trustie-free/using-trustie/google-reviews/)
+1. Create a Google API key with the Places API enabled.
+2. Find your Google Place ID.
+3. Enter both in Trustie > Settings > Google Reviews.
+4. Add `[trustie_google_reviews]` to any page.
 
-= Can I customise the colours and styling? =
+Google's API returns up to 5 individual reviews, but the aggregate rating reflects all your Google reviews.
 
-Yes — Trustie has a built-in visual Designer (Trustie > Designer) where you can set brand colours, star styles, border radius, shadows, and more. It detects colours from your active theme automatically. [Designer guide](https://docs.tracksies.com/docs/trustie-free/using-trustie/customization/)
+= Can I customize the colors? =
 
-= Does this replace WooCommerce's built-in reviews? =
+Yes. Go to Trustie > Designer to set colors for stars, buttons, cards, and accents. Colors are applied site-wide through CSS variables.
 
-Trustie enhances them. It uses WooCommerce's native review system but gives you better-looking review cards, star summaries, rating breakdowns, and display shortcodes. Your existing reviews keep working.
+= Does this create its own review system? =
+
+For product reviews: No. Trustie displays your existing WooCommerce reviews (stored in wp_comments). It does not create separate tables.
+
+For testimonials: Yes. Trustie creates a Testimonials custom post type to store customer testimonials separately from product reviews.
 
 = Can testimonials be auto-approved? =
 
-Yes. Set a star rating threshold in settings — testimonials at or above that rating publish automatically. Below it, they go to moderation.
+Yes. Set an auto-approve threshold in Trustie > Settings. Testimonials at or above your threshold are published automatically. Lower-rated testimonials are held for manual review.
 
 = Does Trustie help with SEO? =
 
-Yes. Google Reviews output JSON-LD LocalBusiness and AggregateRating schema automatically. Testimonials output Review schema. WooCommerce product reviews use standard WooCommerce schema. All of this helps search engines display rich results with star ratings.
+Yes. Trustie outputs JSON-LD structured data (LocalBusiness, AggregateRating, Review schema) that Google uses for rich results in search. This is automatic — no configuration needed.
 
 = Is the testimonial form spam-protected? =
 
-Yes. Trustie includes honeypot spam protection on the testimonial submission form. You can also require a minimum star rating and moderate submissions manually.
+The form uses WordPress nonces for security. For additional spam protection, we recommend a CAPTCHA plugin like hCaptcha or reCAPTCHA.
 
 = Can I import testimonials from another plugin? =
 
-Yes. Trustie auto-detects Strong Testimonials, Easy Testimonials, and Starter Templates and offers one-click import. You can keep or remove the originals. [Import tools guide](https://docs.tracksies.com/docs/trustie-free/using-trustie/import-tools/)
+Yes. Trustie detects testimonials from Strong Testimonials, Easy Testimonials, and Starter Templates automatically. Go to Trustie > Settings > Testimonials (or the Import tab) and click Import. You can choose to keep or remove the originals.
 
 = How do I convert product comments to reviews? =
 
-Go to Trustie > Settings > Import. If you have existing WordPress comments on WooCommerce products, Trustie can convert them to proper star-rated reviews with a configurable default rating. One click.
+If you have WordPress comments on products from before WooCommerce reviews were enabled, go to Trustie > Settings > Product Reviews. The "Convert Comments to Reviews" section lets you assign a default star rating and convert them in one click. You can edit individual ratings afterwards.
 
 = How do review request emails work? =
 
-When a WooCommerce order is marked complete, Trustie can automatically send an email asking the customer to leave a review. You set the delay (days after order), customise the email content with placeholders, and Trustie handles the rest. [Email setup guide](https://docs.tracksies.com/docs/trustie-free/using-trustie/review-emails/)
+When WooCommerce is installed, Trustie can automatically email customers after a purchase asking them to leave a review. You can configure this in Trustie > Settings > Review Requests.
+
+**Timing:** Emails are scheduled when an order reaches "Processing" status. The delay (how many days after purchase) is configurable in settings.
+
+**Smart cancellation:** Review requests are automatically cancelled when:
+
+* The order is cancelled or refunded
+* The order payment fails
+* The customer initiates a return for the order
+* The customer submits a review (for any product on the order)
+* The customer clicks the unsubscribe link in the email
+
+This means customers will never receive a review request for an order that went wrong.
 
 = What happens if I upgrade to Trustie Pro? =
 
-All your existing settings, reviews, and testimonials stay exactly as they are. Pro adds features on top — photo reviews, Q&A, custom forms, multi-step email sequences, advanced moderation, and import from Judge.me, Yotpo, and Stamped. If you ever deactivate Pro, everything gracefully falls back to Free. [See what Pro adds](https://docs.tracksies.com/docs/trustie-free/upgrade/trustie-pro/)
-
-= Where is my data stored? =
-
-In your WordPress database. On your server. Trustie is fully self-hosted — no external servers, no API calls to our infrastructure, no data leaving your site. If you uninstall Trustie, your reviews and testimonials remain in your database.
-
-= Is Trustie accessible? =
-
-We've built Trustie with accessibility as a priority — keyboard navigation, visible focus indicators, screen reader announcements, and descriptive aria-labels throughout. We test against WCAG 2.1 AA guidelines and actively work to improve accessibility with every update. If you find something we've missed, please let us know.
+Pro adds features on top of Free. When you activate Pro, Free is automatically deactivated. All your settings, reviews, and testimonials carry over — nothing is lost.
 
 == Screenshots ==
 
-1. Product reviews with aggregate star rating, rating breakdown, and review cards with verified purchase badges
-2. Visual Designer — customise brand colours, star styles, and UI appearance with live preview
-3. Floating review widget showing reviews from all sources with tabs for Products and Google
-4. Review submission form with star rating selector and the floating widget alongside
-5. Reviews page with tabs for All Reviews, Product Reviews, Testimonials, and Google Reviews
-6. Settings page — testimonial configuration, form settings, shortcode reference sidebar
-7. Feature toggles — enable or disable individual Trustie features from the Settings panel
-8. Debug logging — built-in diagnostic log with colour-coded entries for troubleshooting
-9. Product page star rating display on a WooCommerce product
+1. Google reviews display with aggregate rating
+2. Testimonial grid layout
+3. Testimonial submission form
+4. Floating reviews widget
+5. Product review cards with star ratings
+6. Visual Designer color customization
 
-== Changelog ==
+== Privacy Policy ==
 
-= 1.1.9 =
-* Fix: floating widget tab no longer uses same gold as star ratings — now uses dark charcoal with white text for clear visual distinction out of the box
-* Privacy: reviewers can now choose their display name instead of using their WordPress account name
-* Display Name field shown for both logged-in and guest reviewers
+Trustie uses [Appsero](https://appsero.com) SDK to collect some telemetry data upon user's confirmation. This helps us to troubleshoot problems faster & make product improvements.
 
-= 1.1.0 =
-* Initial public release
-* Google Reviews with JSON-LD schema markup for rich results
-* Testimonials with customisable submission form and auto-approval
-* WooCommerce product reviews with star summaries and rating breakdowns
-* Review request emails with configurable timing and smart cancellation
-* Floating review widget showing reviews from all sources
-* Dedicated reviews page with tabs, filtering, and pagination
-* Visual Designer with theme colour detection
-* Import tools for Strong Testimonials, Easy Testimonials, and Starter Templates
-* Comment-to-review conversion for WooCommerce
-* Product rating sync
-* Feature toggles for granular control
-* Built-in debug logging
-* WCAG 2.1 AA accessibility throughout
+Appsero SDK **does not gather any data by default.** The SDK only starts gathering basic telemetry data **when a user allows it via the admin notice**. We collect the data to ensure a great user experience for all our users.
 
-== Upgrade Notice ==
+Integrating Appsero SDK **DOES NOT IMMEDIATELY** start gathering data, **without confirmation from users in any case.**
 
-= 1.1.0 =
-Welcome to Trustie! Reviews, testimonials, and Google Business reviews for WordPress — free, self-hosted, and yours.
-
-== Privacy ==
-
-Trustie uses the Appsero SDK for optional, opt-in diagnostic data collection. This helps us troubleshoot issues and improve the plugin.
-
-* **Tracking is disabled by default.** Data is only collected after you explicitly allow it via the admin notice on activation.
-* **What is collected (when opted in):** Active theme and PHP version.
-* **When:** Once per week via a scheduled event, only if opted in.
-* **You can opt out at any time** from the admin notice or plugin settings.
-
-[Appsero Terms of Service](https://appsero.com/terms) | [Appsero Privacy Policy](https://appsero.com/privacy)
+Learn more about how [Appsero collects and uses this data](https://appsero.com/privacy-policy/).
 
 == External Services ==
 
@@ -210,31 +172,84 @@ This plugin connects to the following external services:
 
 = Google Places API =
 
-Trustie uses the Google Places API to retrieve your Google Business reviews for display on your site.
+Trustie uses the [Google Places API](https://developers.google.com/maps/documentation/places/web-service) to retrieve your Google Business reviews for display on your site.
 
-* **What data is sent:** Your Google API key and Place ID (both configured by you in plugin settings)
-* **When:** When a page containing the `[trustie_google_reviews]` shortcode is loaded, or when you test the connection from Settings > Google Reviews. Results are cached for 24 hours to minimise requests
-* **No visitor data is sent to Google** — only your business credentials are used to fetch your own reviews
-
-[Google Terms of Service](https://policies.google.com/terms) | [Google Privacy Policy](https://policies.google.com/privacy)
+* **What data is sent:** Your Google API key and Place ID (both configured by you in plugin settings).
+* **When:** When a page containing the `[trustie_google_reviews]` shortcode is loaded, or when you test the connection from Settings > Google Reviews. Results are cached for 24 hours to minimize requests.
+* **No visitor data is sent to Google** — only your business credentials are used to fetch your own reviews.
+* [Google Terms of Service](https://cloud.google.com/maps-platform/terms)
+* [Google Privacy Policy](https://policies.google.com/privacy)
 
 = Appsero =
 
-Trustie uses the Appsero SDK for optional, opt-in diagnostic data collection.
+Trustie uses the [Appsero](https://appsero.com) SDK for optional, opt-in diagnostic data collection. This helps us troubleshoot issues and improve the plugin.
 
-* **Tracking is disabled by default.** Data is only collected after you explicitly allow it via the admin notice shown on plugin activation
-* **What data is sent (when opted in):** Site URL, admin email, WordPress version, PHP version, server environment details, active plugin/theme information, and plugin version
-* **When:** Once per week via a scheduled event, only if you have opted in
-* **You can opt out at any time** from the admin notice or plugin settings
-
-[Appsero Terms of Service](https://appsero.com/terms-conditions/) | [Appsero Privacy Policy](https://appsero.com/privacy-policy/)
+* **Tracking is disabled by default.** Data is only collected after you explicitly allow it via the admin notice shown on plugin activation.
+* **What data is sent (when opted in):** Site URL, admin email, WordPress version, PHP version, server environment details, active plugin/theme information, and plugin version.
+* **When:** Once per week via a scheduled event, only if you have opted in.
+* **You can opt out at any time** from the admin notice or plugin settings.
+* [Appsero Terms of Service](https://appsero.com/terms-conditions/)
+* [Appsero Privacy Policy](https://appsero.com/privacy-policy/)
 
 = icanhazip.com (Cloudflare) =
 
 When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanhazip.com](https://icanhazip.com/) to determine your server's public IP address for environment diagnostics. This service is operated by [Cloudflare, Inc.](https://www.cloudflare.com/).
 
-* **What data is sent:** A simple HTTP GET request with no payload
-* **When:** Only when you have opted into Appsero tracking. Not called if tracking is disabled (the default)
-* **What is returned:** Your server's public IP address, which is included in the Appsero diagnostic data
+* **What data is sent:** A simple HTTP GET request with no payload.
+* **When:** Only when you have opted into Appsero tracking. Not called if tracking is disabled (the default).
+* **What is returned:** Your server's public IP address, which is included in the Appsero diagnostic data.
+* [Cloudflare Terms of Use](https://www.cloudflare.com/terms/)
+* [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
-[Cloudflare Terms of Use](https://www.cloudflare.com/terms/) | [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
+== Changelog ==
+
+= 1.1.10 =
+* Fix: WordPress 6.7 translation loading notice — defer Appsero SDK init to init hook
+
+= 1.1.1 =
+* Sync: Shared features class v2.0.0 and settings template synced with Pro
+
+= 1.1.0 =
+* Major: Plugin-owned feature registration — Trustie Free now registers its own features independently
+
+= 1.0.6 =
+* Fix: Floating widget review count and source breakdown now use accurate DB totals
+* Fix: Widget handles WP_Error from unconfigured Google Reviews without crashing
+
+= 1.0.5 =
+* Fix: Designer settings not saving — hidden logo width field blocked form submission (added novalidate)
+* Fix: Google reviews CSS registered too early — moved to proper enqueue hooks
+
+= 1.0.4 =
+* Fix: Reviews page performance — batch meta/product queries (800+ queries → ~10)
+* Fix: Floating widget CSS/fonts not loading on non-product pages
+* New: Reviews page transient caching with 5-minute TTL, auto-invalidated on review changes
+* New: Lightweight widget-only CSS enqueue — saves ~30KB on non-review pages
+
+= 1.0.3 =
+* New: Unified email system — review request emails use Brand Hub wrap_document()
+* New: All WooCommerce emails automatically styled with Brand Hub colours
+
+= 1.0.2 =
+* Fix: Designer Interface tab cleaned up (UI Style only)
+* New: Emails tab in Designer for header/footer and social link settings
+
+= 1.0.1 =
+* Fix: Review request cron now queries shipped orders when HQ is active
+* Fix: Prevent double-scheduling when both Trustie and HQ set review request due dates
+
+= 1.0.0 =
+* Initial release
+* Product review shortcodes (rating, reviews, review form)
+* Testimonial collection and display with customizable star colors
+* Google Reviews shortcode with JSON-LD schema markup
+* Floating reviews widget showing reviews from all sources
+* Standalone /reviews/ page (works without WooCommerce)
+* Review request emails after WooCommerce orders
+* Visual Designer for customizing colors and branding
+* WCAG 2.1 AA accessibility compliance
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+Initial release of Trustie.

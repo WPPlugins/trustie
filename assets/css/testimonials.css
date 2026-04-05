@@ -64,7 +64,7 @@
 
 .trustie-form-row input:focus-visible,
 .trustie-form-row textarea:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #332927);
+	outline: 2px solid var(--tracksies-color-primary, #0073aa);
 	outline-offset: 2px;
 }
 
@@ -143,7 +143,8 @@
 }
 
 .trustie-submit-btn:hover {
-	filter: brightness(0.85);
+	background-color: var(--tracksies-color-secondary, #005d8c);
+	color: var(--tracksies-button-secondary-text, #fff);
 }
 
 .trustie-submit-btn:active {
@@ -653,11 +654,11 @@
 	font-weight: 600;
 	text-decoration: none;
 	cursor: pointer;
-	transition: filter 0.2s;
+	transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .trustie-google-prompt__google-btn:hover {
-	filter: brightness(1.1);
+	background-color: var(--tracksies-color-secondary, #005d8c);
 	color: #fff;
 	text-decoration: none;
 }

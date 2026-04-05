@@ -1,6 +1,10 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Third-party Appsero SDK (vendor-prefixed).
+namespace Trustie_Vendor\Appsero;
 
-namespace Appsero;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /**
  * Appsero Client
@@ -110,7 +114,7 @@ class Client {
     /**
      * Initialize insights class
      *
-     * @return Appsero\Insights
+     * @return Trustie_Vendor\Appsero\Insights
      */
     public function insights() {
         if ( ! class_exists( __NAMESPACE__ . '\Insights' ) ) {
@@ -150,7 +154,7 @@ class Client {
     /**
      * Initialize license checker
      *
-     * @return Appsero\License
+     * @return Trustie_Vendor\Appsero\License
      */
     public function license() {
         if ( ! class_exists( __NAMESPACE__ . '\License' ) ) {
@@ -173,7 +177,7 @@ class Client {
      * @return string
      */
     public function endpoint() {
-        $endpoint = apply_filters( 'appsero_endpoint', 'https://api.appsero.com' );
+        $endpoint = apply_filters( 'trustie_appsero_endpoint', 'https://api.appsero.com' );
 
         return trailingslashit( $endpoint );
     }
@@ -189,7 +193,9 @@ class Client {
 
             list( $this->slug, $mainfile ) = explode( '/', $this->basename );
 
-            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            if ( ! function_exists( 'get_plugin_data' ) ) {
+                require_once ABSPATH . 'wp-admin/includes/plugin.php';
+            }
 
             $plugin_data = get_plugin_data( $this->file, false, false );
 
@@ -250,7 +256,7 @@ class Client {
     public function is_local_server() {
         $is_local = isset( $_SERVER['REMOTE_ADDR'] ) && in_array( $_SERVER['REMOTE_ADDR'], [ '127.0.0.1', '::1' ], true );
 
-        return apply_filters( 'appsero_is_local', $is_local );
+        return apply_filters( 'trustie_appsero_is_local', $is_local );
     }
 
     /**

@@ -91,7 +91,7 @@
 }
 
 .tracksies-feature-list li {
-	padding: 8px 0;
+	padding: 10px 0;
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -143,7 +143,7 @@
 
 .tracksies-form-group label {
 	display: block;
-	margin-bottom: 5px;
+	margin-bottom: 8px;
 	font-weight: 500;
 	font-size: var(--tracksies-font-size);
 }
@@ -238,7 +238,7 @@
 
 .tracksies-search-form input[type="search"] {
 	min-width: 250px;
-	padding: 6px 12px;
+	padding: 8px 12px;
 	border: 1px solid var(--tracksies-border);
 	border-radius: var(--tracksies-radius);
 }
@@ -260,7 +260,7 @@
 .tracksies-status-filters li a,
 .tracksies-type-filters li a {
 	display: inline-block;
-	padding: 5px 12px;
+	padding: 8px 14px;
 	text-decoration: none;
 	color: var(--tracksies-text-light);
 	border-radius: var(--tracksies-radius);
@@ -308,7 +308,7 @@
 }
 
 .tracksies-date-filters input[type="date"] {
-	padding: 5px 10px;
+	padding: 8px 12px;
 	border: 1px solid var(--tracksies-border);
 	border-radius: var(--tracksies-radius);
 }

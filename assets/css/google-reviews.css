@@ -90,7 +90,7 @@
 	object-fit: cover;
 }
 .tracksies-google-review__photo--placeholder {
-	background: var(--tracksies-color-primary, #332927);
+	background: var(--tracksies-color-primary, #0073aa);
 	color: #fff;
 	display: flex;
 	align-items: center;
@@ -139,7 +139,7 @@
 	text-align: center;
 }
 .tracksies-google-reviews__link {
-	color: var(--tracksies-color-primary, #332927);
+	color: var(--tracksies-color-primary, #0073aa);
 	text-decoration: none;
 	font-weight: 500;
 }

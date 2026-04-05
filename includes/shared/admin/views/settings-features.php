@@ -66,7 +66,9 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 	<div class="tracksies-subtab-nav">
 		<?php foreach ( $available_categories as $cat_key => $cat_info ) : ?>
 			<a href="<?php echo esc_url( add_query_arg( array( 'tab' => 'features', 'subtab' => $cat_key ) ) ); ?>"
-			   class="tracksies-subtab <?php echo esc_attr( $current_subtab === $cat_key ? 'active' : '' ); ?>"
+			   class="tracksies-subtab <?php
+		   // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string.
+		   echo $current_subtab === $cat_key ? 'active' : ''; ?>"
 			   data-subtab="<?php echo esc_attr( $cat_key ); ?>">
 				<i class="fa-solid <?php echo esc_attr( $cat_info['icon'] ); ?>"></i>
 				<?php echo esc_html( $cat_info['label'] ); ?>
@@ -81,9 +83,12 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 		$cat_features = $features_manager->get_by_category( $cat_key );
 		$is_active    = $current_subtab === $cat_key;
 		?>
-		<div class="tracksies-subtab-content <?php echo esc_attr( $is_active ? 'active' : '' ); ?>"
+		<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string. ?>
+		<div class="tracksies-subtab-content <?php echo $is_active ? 'active' : ''; ?>"
 		     data-subtab="<?php echo esc_attr( $cat_key ); ?>"
-		     style="<?php echo esc_attr( $is_active ? '' : 'display: none;' ); ?>">
+		     style="<?php
+		     // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded style string.
+		     echo $is_active ? '' : 'display: none;'; ?>">
 			<p class="description">
 				<?php echo esc_html( $cat_info['description'] ); ?>
 			</p>
@@ -132,7 +137,8 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 							}
 						}
 						?>
-						<div class="tracksies-module-tile <?php echo esc_attr( $parent['enabled'] ? 'is-enabled' : 'is-disabled' ); ?>"
+						<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string. ?>
+						<div class="tracksies-module-tile <?php echo $parent['enabled'] ? 'is-enabled' : 'is-disabled'; ?>"
 						     data-module="<?php echo esc_attr( $parent_key ); ?>"
 						     style="--tile-color: <?php echo esc_attr( $tile_color ); ?>;">
 							<div class="module-tile-header">
@@ -160,7 +166,8 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 									? $features_manager->get_feature_groups( $parent_key )
 									: null;
 								?>
-								<div class="module-tile-features <?php echo esc_attr( $parent['enabled'] ? '' : 'tracksies-hidden' ); ?>">
+								<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string. ?>
+								<div class="module-tile-features <?php echo $parent['enabled'] ? '' : 'tracksies-hidden'; ?>">
 									<?php if ( $module_groups ) : ?>
 										<?php foreach ( $module_groups as $group_key => $group ) : ?>
 											<?php
@@ -210,7 +217,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 															$show_requirement_label = $features_manager->get_requirement_label( $child_requirement );
 														}
 														?>
-														<div class="module-feature-row <?php echo esc_attr( ! $child_requirement_met ? 'requirement-not-met' : '' ); ?>">
+														<div class="module-feature-row <?php echo ! $child_requirement_met ? 'requirement-not-met' : ''; ?>">
 															<div class="module-feature-info">
 																<strong><?php echo esc_html( $child['label'] ); ?></strong>
 																<?php if ( $show_requirement_label ) : ?>
@@ -238,7 +245,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 															foreach ( $child['children'] as $grandchild_key => $grandchild ) :
 																$gc_disabled = ! $parent['enabled'] || ! $child['enabled'];
 																?>
-																<div class="module-feature-row module-feature-grandchild <?php echo esc_attr( ( ! $parent['enabled'] || ! $child['enabled'] ) ? 'tracksies-hidden' : '' ); ?>">
+																<div class="module-feature-row module-feature-grandchild <?php echo ( ! $parent['enabled'] || ! $child['enabled'] ) ? 'tracksies-hidden' : ''; ?>">
 																	<div class="module-feature-info">
 																		<strong><?php echo esc_html( $grandchild['label'] ); ?></strong>
 																		<span class="module-feature-desc"><?php echo esc_html( $grandchild['description'] ); ?></span>
@@ -284,7 +291,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 											}
 										}
 										?>
-										<div class="module-feature-row <?php echo esc_attr( ! $child_requirement_met ? 'requirement-not-met' : '' ); ?>">
+										<div class="module-feature-row <?php echo ! $child_requirement_met ? 'requirement-not-met' : ''; ?>">
 											<div class="module-feature-info">
 												<strong><?php echo esc_html( $child['label'] ); ?></strong>
 												<?php if ( $show_requirement_label ) : ?>
@@ -332,7 +339,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 													}
 												}
 												?>
-												<div class="module-feature-row module-feature-grandchild <?php echo esc_attr( ! $gc_requirement_met ? 'requirement-not-met' : '' ); ?> <?php echo esc_attr( ( ! $parent['enabled'] || ! $child['enabled'] ) ? 'tracksies-hidden' : '' ); ?>">
+												<div class="module-feature-row module-feature-grandchild <?php echo ! $gc_requirement_met ? 'requirement-not-met' : ''; ?> <?php echo ( ! $parent['enabled'] || ! $child['enabled'] ) ? 'tracksies-hidden' : ''; ?>">
 													<div class="module-feature-info">
 														<strong><?php echo esc_html( $grandchild['label'] ); ?></strong>
 														<?php if ( $gc_show_requirement_label ) : ?>
@@ -384,7 +391,8 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 						</div>
 
 						<?php if ( ! empty( $parent['children'] ) ) : ?>
-							<div class="tracksies-feature-children <?php echo esc_attr( $parent['enabled'] ? '' : 'tracksies-hidden' ); ?>">
+							<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string. ?>
+							<div class="tracksies-feature-children <?php echo $parent['enabled'] ? '' : 'tracksies-hidden'; ?>">
 								<?php foreach ( $parent['children'] as $child_key => $child ) : ?>
 									<div class="tracksies-feature-toggle tracksies-feature-child">
 										<label class="tracksies-toggle">

@@ -9,12 +9,12 @@
 	border-radius: 8px;
 	margin-bottom: 20px;
 	color: #92400e;
-	font-size: 13px;
+	font-size: var(--tracksies-font-size-sm);
 }
 
 .tracksies-features-notice i {
 	color: #f59e0b;
-	font-size: 16px;
+	font-size: var(--tracksies-font-size-lg);
 	flex-shrink: 0;
 }
 
@@ -66,13 +66,13 @@
 }
 .module-tile-info h3 {
 	margin: 0 0 5px 0;
-	font-size: 15px;
+	font-size: var(--tracksies-font-size-md);
 	font-weight: 600;
 	color: #1d2327;
 }
 .module-tile-info p {
 	margin: 0;
-	font-size: 12px;
+	font-size: var(--tracksies-font-size-xs);
 	color: #646970;
 	line-height: 1.4;
 }
@@ -102,13 +102,13 @@
 }
 .module-feature-info strong {
 	display: block;
-	font-size: 13px;
+	font-size: var(--tracksies-font-size-sm);
 	font-weight: 500;
 	color: #1d2327;
 	margin-bottom: 2px;
 }
 .module-feature-desc {
-	font-size: 11px;
+	font-size: var(--tracksies-font-size-xs);
 	color: #888;
 	display: block;
 	white-space: nowrap;
@@ -143,10 +143,10 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	font-size: 11px;
+	font-size: var(--tracksies-font-size-xs);
 	color: #b54;
 	background: #fef0f0;
-	padding: 2px 8px;
+	padding: 6px 10px;
 	border-radius: 3px;
 	margin-left: 8px;
 }
@@ -172,27 +172,27 @@
 }
 .module-feature-group-header i:first-child {
 	color: var(--tile-color, #666);
-	font-size: 14px;
+	font-size: var(--tracksies-font-size);
 	width: 20px;
 	text-align: center;
 }
 .module-feature-group-header span:first-of-type {
 	flex: 1;
 	font-weight: 500;
-	font-size: 13px;
+	font-size: var(--tracksies-font-size-sm);
 	color: #1d2327;
 }
 .module-feature-group-header .group-count {
 	background: #e0e0e0;
 	color: #666;
-	font-size: 11px;
-	padding: 2px 8px;
+	font-size: var(--tracksies-font-size-xs);
+	padding: 6px 10px;
 	border-radius: 10px;
 	font-weight: 500;
 }
 .module-feature-group-header .group-toggle-icon {
 	color: #999;
-	font-size: 12px;
+	font-size: var(--tracksies-font-size-xs);
 	transition: transform 0.2s;
 }
 .module-feature-group.is-collapsed .group-toggle-icon {
@@ -245,7 +245,7 @@
 	font-weight: 500;
 }
 .tracksies-subtab i {
-	font-size: 14px;
+	font-size: var(--tracksies-font-size);
 }
 @media (max-width: 900px) {
 	.tracksies-module-tiles {

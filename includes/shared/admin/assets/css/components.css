@@ -101,7 +101,7 @@
 	background: var(--tracksies-surface);
 	border: 1px solid var(--tracksies-border-light);
 	border-radius: var(--tracksies-radius-lg);
-	padding: 4px;
+	padding: 6px;
 }
 
 .tracksies-subtab-nav a.tracksies-subtab,
@@ -268,10 +268,11 @@ a.tracksies-subtab.active i {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 4px 10px;
+	padding: 6px 12px;
 	border-radius: var(--tracksies-radius-pill);
 	font-size: var(--tracksies-font-size-sm);
 	font-weight: 500;
+	line-height: var(--tracksies-line-height-tight);
 }
 
 .tracksies-badge i {
@@ -340,11 +341,12 @@ a.tracksies-subtab.active i {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 4px 10px;
+	padding: 6px 12px;
 	border-radius: var(--tracksies-radius-pill);
 	font-size: var(--tracksies-font-size-xs);
 	font-weight: 600;
 	white-space: nowrap;
+	line-height: var(--tracksies-line-height-tight);
 }
 
 .tracksies-plugin-badge i {
@@ -591,7 +593,7 @@ a.tracksies-subtab.active i {
 .tracksies-modal-close {
 	background: none;
 	border: none;
-	padding: 5px;
+	padding: 8px;
 	cursor: pointer;
 	color: var(--tracksies-text-light);
 	font-size: 18px;
@@ -699,7 +701,7 @@ a.tracksies-subtab.active i {
 }
 
 .tracksies-actions .button-link {
-	padding: 5px;
+	padding: 8px;
 	color: var(--tracksies-text-light);
 	cursor: pointer;
 }

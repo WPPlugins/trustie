@@ -22,7 +22,7 @@
 	--trustie-rating-star-color: var(--tracksies-rating-star-color, #FFB800);
 	--trustie-rating-star-empty: var(--tracksies-rating-star-empty, #E0E0E0);
 	--trustie-rating-star-size: var(--tracksies-rating-star-size, 18px);
-	--trustie-color-primary: var(--tracksies-color-primary, #332927);
+	--trustie-color-primary: var(--tracksies-color-primary, #3b82f6);
 	--trustie-color-text: var(--tracksies-color-text, #1f2937);
 	--trustie-color-text-light: var(--tracksies-color-text-light, #6b7280);
 	--trustie-color-border: var(--tracksies-color-border, #e5e7eb);
@@ -425,7 +425,7 @@
 .trustie-review-form__field textarea:focus {
 	outline: none;
 	border-color: var(--tracksies-color-primary, var(--trustie-color-primary));
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--tracksies-color-primary, #332927) 15%, transparent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--tracksies-color-primary, #0073aa) 15%, transparent);
 }
 
 .trustie-review-form__field textarea {
@@ -486,16 +486,18 @@
 	display: inline-block;
 	padding: 14px 28px;
 	border: none;
-	border-radius: var(--trustie-radius-small);
-	font-size: var(--trustie-font-size-base);
+	border-radius: var(--trustie-radius-small, var(--tracksies-radius-small, 4px));
+	font-size: var(--trustie-font-size-base, 14px);
 	font-weight: 600;
-	color: #fff;
+	background-color: var(--tracksies-color-primary, #0073aa);
+	color: var(--tracksies-button-primary-text, #fff);
 	cursor: pointer;
-	transition: filter 0.2s ease;
+	transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .trustie-review-form__button:hover {
-	filter: brightness(1.1);
+	background-color: var(--tracksies-color-secondary, #005d8c);
+	color: var(--tracksies-button-secondary-text, #fff);
 }
 
 /* ==========================================================================
@@ -692,7 +694,7 @@
 
 .trustie-reviews-page__prev:hover,
 .trustie-reviews-page__next:hover {
-	filter: brightness(1.1);
+	background-color: var(--tracksies-color-secondary, #005d8c);
 	color: #fff;
 }
 

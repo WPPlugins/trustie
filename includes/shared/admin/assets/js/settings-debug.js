@@ -19,7 +19,7 @@ jQuery(document).ready(function($) {
 			success: function(response) {
 				if (response.success) {
 					// Reload page to update UI.
-					window.location.href = window.location.href.split('?')[0] + '?page=tracksies-settings&tab=debug&plugin=' + plugin + '&_wpnonce=' + tracksiesDebugData.viewNonce;
+					window.location.href = window.location.href.split('?')[0] + '?page=tracksies-settings&tab=debug&plugin=' + plugin;
 				} else {
 					$toggle.prop('checked', !enabled);
 					alert(response.data || 'Error toggling debug.');

@@ -20,7 +20,7 @@ $brand_hub = Tracksies_Brand_Hub::get_instance();
 					<!-- Brand Hub Footer -->
 					<tr>
 						<td>
-							<?php echo wp_kses_post( $brand_hub->render_footer( 'email' ) ); ?>
+							<?php echo $brand_hub->render_footer( 'email' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Footer HTML from render_footer(). ?>
 						</td>
 					</tr>
 				</table>

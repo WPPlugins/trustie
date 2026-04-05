@@ -117,24 +117,6 @@ class Tracksies_Settings {
 			'saved'           => __( 'Saved!', 'trustie' ),
 			'errorSaving'     => __( 'Error saving.', 'trustie' ),
 		) );
-
-		// Enqueue features tab assets.
-		wp_enqueue_style( 'tracksies-settings-features', $settings_assets_url . 'css/settings-features.css', array(), TRACKSIES_SETTINGS_VERSION );
-		wp_enqueue_script( 'tracksies-settings-features', $settings_assets_url . 'js/settings-features.js', array( 'jquery' ), TRACKSIES_SETTINGS_VERSION, true );
-		wp_localize_script( 'tracksies-settings-features', 'tracksiesFeaturesData', array(
-			'nonce'        => wp_create_nonce( 'tracksies_admin' ),
-			'errorMessage' => __( 'An error occurred. Please try again.', 'trustie' ),
-		) );
-
-		// Enqueue debug tab assets.
-		wp_enqueue_style( 'tracksies-settings-debug', $settings_assets_url . 'css/settings-debug.css', array(), TRACKSIES_SETTINGS_VERSION );
-		wp_enqueue_script( 'tracksies-settings-debug', $settings_assets_url . 'js/settings-debug.js', array( 'jquery' ), TRACKSIES_SETTINGS_VERSION, true );
-		wp_localize_script( 'tracksies-settings-debug', 'tracksiesDebugData', array(
-			'nonce'        => wp_create_nonce( 'tracksies_admin' ),
-			'viewNonce'    => wp_create_nonce( 'tracksies_debug_view' ),
-			'copiedText'   => __( 'Copied!', 'trustie' ),
-			'clearConfirm' => __( 'Clear all log entries?', 'trustie' ),
-		) );
 		?>
 		<div class="wrap tracksies-wrap tracksies-settings">
 			<h1 class="tracksies-page-title">
@@ -386,12 +368,12 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 					$tracksies_squizzie_license = $sq_client->license();
 				} catch ( \Exception $e ) {
 					if ( class_exists( 'Tracksies_Debug' ) ) {
-						Tracksies_Debug::log( 'squizzie', 'License fallback failed: ' . $e->getMessage() );
+						Tracksies_Debug::log( 'squizzie', 'warning', 'License fallback failed: ' . $e->getMessage() );
 					}
 					$tracksies_squizzie_license = null;
 				}
 			} elseif ( class_exists( 'Tracksies_Debug' ) ) {
-				Tracksies_Debug::log( 'squizzie', 'License fallback skipped — client file not found: ' . $sq_client_file );
+				Tracksies_Debug::log( 'squizzie', 'warning', 'License fallback skipped — client file not found: ' . $sq_client_file );
 			}
 		}
 		if ( $tracksies_squizzie_license && is_object( $tracksies_squizzie_license ) ) {
