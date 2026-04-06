@@ -207,38 +207,12 @@ class Insights {
     protected function get_tracking_data() {
         $all_plugins = $this->get_all_plugins();
 
-        $users = get_users(
-            array(
-                'role'    => 'administrator',
-                'orderby' => 'ID',
-                'order'   => 'ASC',
-                'number'  => 1,
-                'paged'   => 1,
-            )
-        );
-
-        $admin_user = ( is_array( $users ) && ! empty( $users ) ) ? $users[0] : false;
-        $first_name = '';
-        $last_name  = '';
-
-        if ( $admin_user ) {
-            $first_name = $admin_user->first_name ? $admin_user->first_name : $admin_user->display_name;
-            $last_name  = $admin_user->last_name;
-        }
-
         $data = array(
-            'url'              => esc_url( home_url() ),
-            'site'             => $this->get_site_name(),
-            'admin_email'      => get_option( 'admin_email' ),
-            'first_name'       => $first_name,
-            'last_name'        => $last_name,
             'hash'             => $this->client->hash,
             'server'           => $this->get_server_info(),
             'wp'               => $this->get_wp_info(),
-            'users'            => $this->get_user_counts(),
             'active_plugins'   => count( $all_plugins['active_plugins'] ),
             'inactive_plugins' => count( $all_plugins['inactive_plugins'] ),
-            'ip_address'       => $this->get_user_ip_address(),
             'project_version'  => $this->client->project_version,
             'tracking_skipped' => false,
             'is_local'         => $this->is_local_server(),
@@ -311,16 +285,15 @@ class Insights {
      */
     protected function data_we_collect() {
         $data = array(
-            'Server environment details (php, mysql, server, WordPress versions)',
-            'Number of users in your site',
-            'Site language',
+            'WordPress version',
+            'PHP and MySQL versions',
+            'Server software',
+            'Active theme name and version',
             'Number of active and inactive plugins',
-            'Site name and URL',
-            'Your name and email address',
         );
 
         if ( $this->plugin_data ) {
-            array_splice( $data, 4, 0, array( "active plugins' name" ) );
+            $data[] = 'Active plugin names and versions';
         }
 
         return $data;
@@ -438,7 +411,7 @@ class Insights {
 
         $notice .= ' (<a class="' . esc_attr( $this->client->slug ) . '-insights-data-we-collect" href="#">' . esc_html( $this->client->__trans( 'what we collect' ) ) . '</a>)';
         $notice .= '<p class="description" style="display:none;">' . esc_html( implode( ', ', $this->data_we_collect() ) ) . '. ';
-        $notice .= 'We are using Appsero to collect your data. <a href="' . esc_url( $policy_url ) . '" target="_blank">Learn more</a> &nearr;</p>';
+        $notice .= 'We are using Appsero to collect your data. <a href="' . esc_url( $policy_url ) . '" target="_blank">Learn more &#8599;</a></p>';
 
         echo '<div class="updated"><p>';
         echo wp_kses_post( $notice );
@@ -931,7 +904,7 @@ class Insights {
                         <?php
                         echo wp_kses_post(
                             sprintf(
-                                $this->client->__trans( 'We share your data with <a href="%1$s" target="_blank">Appsero</a> to troubleshoot problems &amp; make product improvements. <a href="%2$s" target="_blank">Learn more</a> &nearr;' ),
+                                $this->client->__trans( 'We share your data with <a href="%1$s" target="_blank">Appsero</a> to troubleshoot problems &amp; make product improvements. <a href="%2$s" target="_blank">Learn more &#8599;</a>' ),
                                 esc_url( 'https://appsero.com/' ),
                                 esc_url( 'https://appsero.com/privacy-policy' )
                             )

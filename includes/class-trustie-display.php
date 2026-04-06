@@ -1674,27 +1674,16 @@ class Trustie_Display {
 				<input type="hidden" name="comment_post_ID" value="<?php echo esc_attr( $product->get_id() ); ?>">
 				<input type="hidden" name="comment_parent" value="0">
 
-				<?php if ( ! is_user_logged_in() ) : ?>
-					<div class="trustie-review-form__field">
-						<label for="trustie-review-author"><?php esc_html_e( 'Name', 'trustie' ); ?> <span class="required">*</span></label>
-						<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( $commenter['comment_author'] ); ?>" required>
-					</div>
+				<div class="trustie-review-form__field">
+					<label for="trustie-review-author"><?php esc_html_e( 'Display Name', 'trustie' ); ?> <span class="required">*</span></label>
+					<input type="text" id="trustie-review-author" name="author" value="<?php echo esc_attr( is_user_logged_in() ? $user->display_name : $commenter['comment_author'] ); ?>" required placeholder="<?php esc_attr_e( 'How your name will appear on your review', 'trustie' ); ?>">
+				</div>
 
+				<?php if ( ! is_user_logged_in() ) : ?>
 					<div class="trustie-review-form__field">
 						<label for="trustie-review-email"><?php esc_html_e( 'Email', 'trustie' ); ?> <span class="required">*</span></label>
 						<input type="email" id="trustie-review-email" name="email" value="<?php echo esc_attr( $commenter['comment_author_email'] ); ?>" required>
 					</div>
-				<?php else : ?>
-					<p class="trustie-review-form__logged-in">
-						<?php
-						printf(
-							/* translators: %1$s: user display name, %2$s: logout URL */
-							esc_html__( 'Logged in as %1$s. %2$s', 'trustie' ),
-							'<strong>' . esc_html( $user->display_name ) . '</strong>',
-							'<a href="' . esc_url( wp_logout_url( get_permalink() ) ) . '">' . esc_html__( 'Log out?', 'trustie' ) . '</a>'
-						);
-						?>
-					</p>
 				<?php endif; ?>
 
 				<div class="trustie-review-form__field trustie-review-form__rating">

@@ -4,7 +4,7 @@ Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.10
+Stable tag: 1.1.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,12 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.11 =
+* Fix: Google Reviews tab no longer shows on Reviews Page when API is not configured
+* Fix: Floating widget tab star icon now matches text colour instead of forcing gold
+* Fix: Display Name field shown for all reviewers (logged-in users can edit, pre-filled from profile)
+* Improvement: Appsero tracking limited to environment data only — no personal info collected
 
 = 1.1.10 =
 * Fix: WordPress 6.7 translation loading notice — defer Appsero SDK init to init hook

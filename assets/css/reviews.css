@@ -759,7 +759,7 @@
 }
 
 .trustie-widget__tab-icon i {
-	color: var(--trustie-rating-star-color, #FFB800);
+	color: inherit;
 }
 
 /* Panel */

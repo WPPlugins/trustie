@@ -947,9 +947,12 @@ class Trustie_Reviews_Page {
 			$sources['testimonial'] = $all_sources['testimonial'];
 		}
 
-		// Google reviews.
+		// Google reviews — only show tab if API is configured and has data.
 		if ( class_exists( 'Trustie_Google' ) && $this->is_feature_enabled( 'google_reviews' ) ) {
-			$sources['google'] = $all_sources['google'];
+			$google_data = Trustie_Google::get_instance()->get_reviews();
+			if ( ! is_wp_error( $google_data ) && is_array( $google_data ) && ! empty( $google_data['reviews'] ) ) {
+				$sources['google'] = $all_sources['google'];
+			}
 		}
 
 		return $sources;
