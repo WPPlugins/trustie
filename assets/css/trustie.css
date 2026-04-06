@@ -8,6 +8,81 @@
  */
 
 /* ==========================================================================
+   Elementor Override Reset
+
+   Elementor themes often apply blanket !important rules to button and
+   input[type=submit] that break Trustie component styling. These scoped
+   resets only apply on Elementor pages (body.elementor-default).
+   ========================================================================== */
+
+body.elementor-default .trustie-widget button,
+body.elementor-default .trustie-widget input[type="submit"],
+body.elementor-default .trustie-reviews-shortcode button,
+body.elementor-default .trustie-reviews-shortcode input[type="submit"],
+body.elementor-default .tracksies-product-reviews button,
+body.elementor-default .tracksies-product-reviews input[type="submit"],
+body.elementor-default .trustie-reviews-section button,
+body.elementor-default .trustie-reviews-section input[type="submit"] {
+	background-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #F4AF30)) !important;
+	color: var(--tracksies-button-primary-text, #fff) !important;
+	border: none !important;
+}
+
+body.elementor-default .trustie-widget .trustie-widget__tab-btn,
+body.elementor-default .trustie-reviews-shortcode .trustie-filters-toggle,
+body.elementor-default .trustie-reviews-shortcode .trustie-review-filter-pill {
+	background-color: transparent !important;
+	color: inherit !important;
+	border: 1px solid var(--tracksies-color-border, #ddd) !important;
+}
+
+body.elementor-default .trustie-widget .trustie-widget__tab-btn.active {
+	background-color: var(--tracksies-color-surface, #fff) !important;
+	color: var(--tracksies-color-text, #1d2327) !important;
+}
+
+body.elementor-default .trustie-reviews-shortcode .trustie-review-filter-pill.active {
+	background-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #F4AF30)) !important;
+	color: var(--tracksies-button-primary-text, #fff) !important;
+	border-color: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #F4AF30)) !important;
+}
+
+/* Star rating buttons in review form — never button-styled */
+body.elementor-default .trustie-star-rating-input .trustie-star {
+	background: none !important;
+	background-color: transparent !important;
+	color: var(--tracksies-rating-star-empty, #ddd) !important;
+	border: none !important;
+}
+
+body.elementor-default .trustie-star-rating-input .trustie-star:hover,
+body.elementor-default .trustie-star-rating-input .trustie-star.is-active {
+	color: var(--tracksies-rating-star-color, #f5a623) !important;
+}
+
+/* Review summary — ensure two-column layout on Elementor */
+
+/* Summary layout is now enforced with !important in reviews-page.css.
+   Elementor-specific overrides only needed for colours below. */
+
+/* Star and bar colours — override Elementor theme colour inheritance */
+body.elementor-default .tracksies-score-stars,
+body.elementor-default .tracksies-review-summary .summary-stars,
+body.elementor-default .tracksies-product-reviews .summary-stars,
+body.elementor-default .tracksies-product-reviews .summary-stars i,
+body.elementor-default .tracksies-breakdown-label i,
+body.elementor-default .breakdown-label i {
+	color: var(--tracksies-rating-star-color, #FFB800) !important;
+}
+
+body.elementor-default .tracksies-breakdown-fill,
+body.elementor-default .breakdown-fill {
+	background: var(--tracksies-rating-star-color, #FFB800) !important;
+}
+
+/* Mobile handled by reviews-page.css responsive breakpoints. */
+
+/* ==========================================================================
    Floating Widget - Tab Button
    ========================================================================== */
 
@@ -2153,7 +2228,7 @@
 }
 
 .trustie-carousel__dot:hover {
-	background: var(--tracksies-color-secondary, var(--tracksies-color-primary));
+	filter: brightness(0.9);
 }
 
 .trustie-carousel__dot.is-active {
@@ -3001,12 +3076,9 @@
 	gap: 8px;
 }
 
-.trustie-regulation-notice__can li i {
-	color: #28a745;
-}
-
+.trustie-regulation-notice__can li i,
 .trustie-regulation-notice__cannot li i {
-	color: #dc3545;
+	color: var(--tracksies-color-text, #333);
 }
 
 .trustie-regulation-notice__reassurance {

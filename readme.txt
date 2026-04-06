@@ -4,7 +4,7 @@ Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.11
+Stable tag: 1.1.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,10 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.12 =
+* Fix: Body font now correctly inherits theme font (CSS sync from Pro)
+* Fix: Font capture reads from content text instead of document.body
 
 = 1.1.11 =
 * Fix: Google Reviews tab no longer shows on Reviews Page when API is not configured

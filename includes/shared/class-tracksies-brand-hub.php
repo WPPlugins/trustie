@@ -395,10 +395,14 @@ class Tracksies_Brand_Hub {
 			(function() {
 				window.addEventListener('load', function() {
 					setTimeout(function() {
-						var body = document.body;
-						var computedStyle = window.getComputedStyle(body);
+						// Read body font from actual content text, not document.body.
+						// Many themes set font-family on a wrapper (.entry-content, main, #content)
+						// rather than on <body>, so getComputedStyle(body) returns the browser default.
+						var bodyTextEl = document.querySelector('.entry-content p, .post-content p, main p, article p, .site-content p, #content p, .page-content p, p');
+						var bodyFontSource = bodyTextEl || document.body;
+						var computedStyle = window.getComputedStyle(bodyFontSource);
 						var fontFamily = computedStyle.fontFamily;
-						var fontSize = computedStyle.fontSize;
+						var fontSize = window.getComputedStyle(document.body).fontSize;
 
 						var h1 = document.querySelector('h1, h2, h3');
 						var headingFont = h1 ? window.getComputedStyle(h1).fontFamily : fontFamily;
@@ -682,7 +686,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -766,7 +770,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
