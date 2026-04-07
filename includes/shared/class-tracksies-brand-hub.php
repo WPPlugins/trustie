@@ -132,6 +132,12 @@ class Tracksies_Brand_Hub {
 			// Review source accent colours.
 			'review_verified' => '#7EB77F', // Pipesie green.
 			'review_google'   => '#e65100',
+			// Perkie (loyalty/rewards).
+			'perkie_accent'     => '#E7722F', // Perkie orange.
+			'perkie_tier_bronze' => '#b87333',
+			'perkie_tier_silver' => '#a0aec0',
+			'perkie_tier_gold'   => '#d69e2e',
+			'perkie_tier_vip'    => '#E7722F',
 			// Chart / graph palette (Squizzie) — Tracksies brand colours.
 			'chart_1'         => '#7EB77F', // Pipesie green.
 			'chart_2'         => '#3E7CB1', // HQ blue.
@@ -371,7 +377,7 @@ class Tracksies_Brand_Hub {
 			return;
 		}
 
-		// Check for refresh fonts URL parameter — clears transient to force re-capture.
+		// Check for refresh fonts URL parameter.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only parameter check.
 		$force_refresh = isset( $_GET['tracksies_refresh_fonts'] );
 		if ( $force_refresh ) {
@@ -395,17 +401,44 @@ class Tracksies_Brand_Hub {
 			(function() {
 				window.addEventListener('load', function() {
 					setTimeout(function() {
-						// Read body font from actual content text, not document.body.
-						// Many themes set font-family on a wrapper (.entry-content, main, #content)
-						// rather than on <body>, so getComputedStyle(body) returns the browser default.
-						var bodyTextEl = document.querySelector('.entry-content p, .post-content p, main p, article p, .site-content p, #content p, .page-content p, p');
+						// Wait for web fonts to finish loading before reading computed styles.
+						// 2s after page load gives fonts time to render.
+						var rootStyle = window.getComputedStyle(document.documentElement);
+						var bricksBody = rootStyle.getPropertyValue('--bricks-body-font-family').trim();
+						var bricksHeading = rootStyle.getPropertyValue('--bricks-heading-font-family').trim();
+
+						// Also check body-level CSS variable.
+						var bodyStyle = window.getComputedStyle(document.body);
+						if (!bricksBody) {
+							bricksBody = bodyStyle.getPropertyValue('--bricks-body-font-family').trim();
+						}
+
+						// Read from actual content text as fallback.
+						var bodyTextEl = document.querySelector('.entry-content p, .post-content p, main p, article p, .site-content p, #content p, .page-content p, .brxe-text-basic, .brxe-heading, p');
 						var bodyFontSource = bodyTextEl || document.body;
 						var computedStyle = window.getComputedStyle(bodyFontSource);
-						var fontFamily = computedStyle.fontFamily;
-						var fontSize = window.getComputedStyle(document.body).fontSize;
+						var fontFamily = bricksBody || computedStyle.fontFamily;
+						var fontSize = bodyStyle.fontSize;
 
-						var h1 = document.querySelector('h1, h2, h3');
-						var headingFont = h1 ? window.getComputedStyle(h1).fontFamily : fontFamily;
+						var h1 = document.querySelector('h1, .brxe-heading, h2, h3');
+						var headingFont = bricksHeading || (h1 ? window.getComputedStyle(h1).fontFamily : fontFamily);
+
+						// Filter out system font stacks — if font resolves to system stack,
+						// it means the web font hasn't loaded. Try harder.
+						var systemFonts = ['-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Segoe UI'];
+						var firstBody = fontFamily.split(',')[0].replace(/["']/g, '').trim();
+						if (systemFonts.indexOf(firstBody) !== -1 && bodyTextEl) {
+							// The computed style resolved to system font — web font may not have loaded.
+							// Check if there's a non-system font further in the stack.
+							var parts = fontFamily.split(',');
+							for (var p = 0; p < parts.length; p++) {
+								var f = parts[p].replace(/["']/g, '').trim();
+								if (systemFonts.indexOf(f) === -1 && f !== 'sans-serif' && f !== 'serif' && f !== 'monospace') {
+									fontFamily = f + ', ' + fontFamily;
+									break;
+								}
+							}
+						}
 
 						// Capture font stylesheet URLs (Google Fonts, Bunny Fonts, Typekit, local font stylesheets).
 						var fontUrls = [];
@@ -469,7 +502,7 @@ class Tracksies_Brand_Hub {
 							'&font_urls=' + encodeURIComponent(JSON.stringify(fontUrls)) +
 							'&font_face_css=' + encodeURIComponent(fontFaceCSS)
 						);
-					}, 500);
+					}, 2000);
 				});
 			})();
 			</script>
@@ -544,20 +577,45 @@ class Tracksies_Brand_Hub {
 	}
 
 	/**
-	 * Get captured theme fonts from transient.
+	 * Get theme fonts — PHP detection first, JS capture as fallback.
 	 *
-	 * Falls back to server-side builder font detection if JS capture hasn't run.
+	 * PHP detection reads directly from page builder settings (Bricks, Elementor,
+	 * Divi, etc.) which is deterministic and doesn't depend on font loading timing.
+	 * JS capture is only used when no builder is detected.
 	 *
 	 * @return array|false Captured font data or false if not available.
 	 */
 	public function get_captured_theme_fonts() {
-		$captured = get_transient( 'tracksies_captured_theme_fonts' );
+		// Manual overrides always win.
+		$settings       = $this->get_settings();
+		$override_body  = $settings['fonts']['override_body'] ?? '';
+		$override_head  = $settings['fonts']['override_heading'] ?? '';
 
+		if ( $override_body || $override_head ) {
+			// Start with captured/detected fonts, then apply overrides.
+			$captured = get_transient( 'tracksies_captured_theme_fonts' );
+			$base     = is_array( $captured ) ? $captured : array(
+				'body'    => array( 'family' => '', 'size' => '16px' ),
+				'heading' => array( 'family' => '' ),
+			);
+
+			if ( $override_body ) {
+				$base['body']['family'] = $override_body;
+			}
+			if ( $override_head ) {
+				$base['heading']['family'] = $override_head;
+			}
+
+			return $base;
+		}
+
+		// Use JS-captured fonts (stored in transient).
+		$captured = get_transient( 'tracksies_captured_theme_fonts' );
 		if ( false !== $captured ) {
 			return $captured;
 		}
 
-		// Fallback: try reading fonts directly from page builder options.
+		// Fallback: try server-side detection from CSS files and builder options.
 		$builder_fonts = $this->detect_builder_fonts_server_side();
 		if ( ! empty( $builder_fonts ) ) {
 			return $builder_fonts;
@@ -574,46 +632,63 @@ class Tracksies_Brand_Hub {
 	 * @return array|false Font data in captured format, or false.
 	 */
 	private function detect_builder_fonts_server_side() {
-		// Bricks Builder.
-		if ( defined( 'BRICKS_VERSION' ) ) {
-			$bricks_fonts = $this->get_bricks_fonts();
-			if ( ! empty( $bricks_fonts ) ) {
-				$body_family    = '';
-				$heading_family = '';
+		// Primary: scan actual CSS files for body/heading font-family.
+		// This works with any theme/builder — reads the CSS output directly.
+		$css_fonts = $this->parse_stylesheet_fonts();
+		$body_family    = $css_fonts['body'] ?? '';
+		$heading_family = $css_fonts['heading'] ?? '';
 
-				if ( ! empty( $bricks_fonts['body']['family'] ) ) {
+		// Fill gaps from builder options if CSS scan missed something.
+		if ( ! $body_family || ! $heading_family ) {
+			if ( defined( 'BRICKS_VERSION' ) ) {
+				$bricks_fonts = $this->get_bricks_fonts();
+				if ( ! $body_family && ! empty( $bricks_fonts['body']['family'] ) ) {
 					$body_family = $bricks_fonts['body']['family'];
-				} elseif ( ! empty( $bricks_fonts['default']['family'] ) ) {
+				}
+				if ( ! $body_family && ! empty( $bricks_fonts['default']['family'] ) ) {
 					$body_family = $bricks_fonts['default']['family'];
 				}
-
-				if ( ! empty( $bricks_fonts['h1']['family'] ) ) {
+				if ( ! $heading_family && ! empty( $bricks_fonts['h1']['family'] ) ) {
 					$heading_family = $bricks_fonts['h1']['family'];
-				} elseif ( ! empty( $bricks_fonts['h2']['family'] ) ) {
-					$heading_family = $bricks_fonts['h2']['family'];
 				}
-
-				if ( $body_family || $heading_family ) {
-					// Check for Bricks custom font files to build @font-face CSS.
-					$font_face_css = $this->get_bricks_font_face_css();
-
-					return array(
-						'body' => array(
-							'family' => $body_family ?: 'system-ui, sans-serif',
-							'size'   => '16px',
-						),
-						'heading' => array(
-							'family' => $heading_family ?: $body_family ?: 'system-ui, sans-serif',
-						),
-						'font_urls'     => array(),
-						'font_face_css' => $font_face_css,
-						'captured_at'   => 'server-side',
-					);
+			} elseif ( defined( 'ELEMENTOR_VERSION' ) ) {
+				$el_fonts = $this->get_elementor_fonts();
+				if ( ! $body_family && ! empty( $el_fonts['body']['family'] ) ) {
+					$body_family = $el_fonts['body']['family'];
+				}
+				if ( ! $heading_family && ! empty( $el_fonts['h1']['family'] ) ) {
+					$heading_family = $el_fonts['h1']['family'];
+				}
+			} elseif ( defined( 'ET_CORE_VERSION' ) ) {
+				$divi_fonts = $this->get_divi_fonts();
+				if ( ! $body_family && ! empty( $divi_fonts['body']['family'] ) ) {
+					$body_family = $divi_fonts['body']['family'];
+				}
+				if ( ! $heading_family && ! empty( $divi_fonts['heading']['family'] ) ) {
+					$heading_family = $divi_fonts['heading']['family'];
 				}
 			}
 		}
 
-		return false;
+		if ( ! $body_family && ! $heading_family ) {
+			return false;
+		}
+
+		// Build @font-face CSS if Bricks.
+		$font_face_css = defined( 'BRICKS_VERSION' ) ? $this->get_bricks_font_face_css() : '';
+
+		return array(
+			'body' => array(
+				'family' => $body_family ?: $heading_family,
+				'size'   => '16px',
+			),
+			'heading' => array(
+				'family' => $heading_family ?: $body_family,
+			),
+			'font_urls'     => array(),
+			'font_face_css' => $font_face_css,
+			'captured_at'   => 'server-side',
+		);
 	}
 
 	/**
@@ -623,6 +698,110 @@ class Tracksies_Brand_Hub {
 	 *
 	 * @return string @font-face CSS rules.
 	 */
+	/**
+	 * Parse CSS files for body and heading font-family.
+	 *
+	 * Scans: Bricks generated CSS, Bricks custom CSS, child/parent theme stylesheets.
+	 * Simple and reliable — just reads `body { font-family: X }` from actual CSS files.
+	 *
+	 * @return array Array with 'body' and 'heading' keys, or empty.
+	 */
+	private function parse_stylesheet_fonts() {
+		$body_family    = '';
+		$heading_family = '';
+
+		// System fonts to filter out.
+		$system_fonts = array( '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif', 'serif', 'monospace', 'inherit' );
+
+		// Collect CSS files to scan.
+		$css_files = array();
+
+		// Bricks generated theme style CSS files.
+		if ( defined( 'BRICKS_VERSION' ) ) {
+			$upload_dir = wp_upload_dir();
+			$bricks_css_dir = $upload_dir['basedir'] . '/bricks/css/';
+			if ( is_dir( $bricks_css_dir ) ) {
+				$files = glob( $bricks_css_dir . 'theme-style-*.css' );
+				if ( $files ) {
+					$css_files = array_merge( $css_files, $files );
+				}
+			}
+		}
+
+		// Theme stylesheets.
+		$css_files[] = get_stylesheet_directory() . '/style.css';
+		if ( get_stylesheet_directory() !== get_template_directory() ) {
+			$css_files[] = get_template_directory() . '/style.css';
+		}
+
+		global $wp_filesystem;
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		if ( ! WP_Filesystem() || ! $wp_filesystem ) {
+			return array( 'body' => '', 'heading' => '' );
+		}
+
+		foreach ( $css_files as $css_file ) {
+			if ( $body_family && $heading_family ) {
+				break;
+			}
+			if ( ! file_exists( $css_file ) ) {
+				continue;
+			}
+
+			$css = $wp_filesystem->get_contents( $css_file );
+			if ( ! $css ) {
+				continue;
+			}
+
+			// Look for body font-family.
+			if ( ! $body_family && preg_match( '/body\s*\{[^}]*font-family\s*:\s*([^;!}]+)/i', $css, $m ) ) {
+				$candidate = explode( ',', trim( $m[1] ) )[0];
+				$candidate = trim( $candidate, "\"' \t\n\r" );
+				if ( $candidate && ! in_array( $candidate, $system_fonts, true ) ) {
+					$body_family = $candidate;
+				}
+			}
+
+			// Look for heading font-family.
+			if ( ! $heading_family && preg_match( '/h[1-3]\s*[,\{][^}]*font-family\s*:\s*([^;!}]+)/i', $css, $m ) ) {
+				$candidate = explode( ',', trim( $m[1] ) )[0];
+				$candidate = trim( $candidate, "\"' \t\n\r" );
+				if ( $candidate && ! in_array( $candidate, $system_fonts, true ) ) {
+					$heading_family = $candidate;
+				}
+			}
+		}
+
+		// Also check Bricks custom CSS option.
+		if ( defined( 'BRICKS_VERSION' ) && ( ! $body_family || ! $heading_family ) ) {
+			$global_settings = get_option( 'bricks_global_settings', array() );
+			$custom_css = $global_settings['customCss'] ?? '';
+			if ( $custom_css ) {
+				if ( ! $body_family && preg_match( '/body\s*[,\{][^}]*font-family\s*:\s*([^;!}]+)/i', $custom_css, $m ) ) {
+					$candidate = explode( ',', trim( $m[1] ) )[0];
+					$candidate = trim( $candidate, "\"' \t\n\r" );
+					if ( $candidate && ! in_array( $candidate, $system_fonts, true ) ) {
+						$body_family = $candidate;
+					}
+				}
+				if ( ! $heading_family && preg_match( '/h[1-3]\s*[,\{][^}]*font-family\s*:\s*([^;!}]+)/i', $custom_css, $m ) ) {
+					$candidate = explode( ',', trim( $m[1] ) )[0];
+					$candidate = trim( $candidate, "\"' \t\n\r" );
+					if ( $candidate && ! in_array( $candidate, $system_fonts, true ) ) {
+						$heading_family = $candidate;
+					}
+				}
+			}
+		}
+
+		return array(
+			'body'    => $body_family,
+			'heading' => $heading_family,
+		);
+	}
+
 	private function get_bricks_font_face_css() {
 		$css = '';
 
@@ -2179,6 +2358,13 @@ class Tracksies_Brand_Hub {
 		$css .= '  --tracksies-table-header-bg: ' . $s['colours']['table_header_bg'] . ';' . "\n";
 		$css .= '  --tracksies-table-row-alt: ' . $s['colours']['table_row_alt'] . ';' . "\n";
 
+		// Perkie colours (always output — Perkie CSS references these variables).
+		$css .= '  --tracksies-perkie-accent: ' . ( $s['colours']['perkie_accent'] ?? '#E7722F' ) . ';' . "\n";
+		$css .= '  --tracksies-perkie-tier-bronze: ' . ( $s['colours']['perkie_tier_bronze'] ?? '#b87333' ) . ';' . "\n";
+		$css .= '  --tracksies-perkie-tier-silver: ' . ( $s['colours']['perkie_tier_silver'] ?? '#a0aec0' ) . ';' . "\n";
+		$css .= '  --tracksies-perkie-tier-gold: ' . ( $s['colours']['perkie_tier_gold'] ?? '#d69e2e' ) . ';' . "\n";
+		$css .= '  --tracksies-perkie-tier-vip: ' . ( $s['colours']['perkie_tier_vip'] ?? '#E7722F' ) . ';' . "\n";
+
 		// Frontend fonts — use captured theme fonts for review cards, widgets, etc.
 		// Falls back to email-safe fonts if theme fonts haven't been captured yet.
 		$captured = $this->get_captured_theme_fonts();
@@ -2364,6 +2550,12 @@ class Tracksies_Brand_Hub {
 			'rating_text'        => $s['rating']['text_color'] ?: $s['colours']['text'],
 			'rating_font_size'   => $s['rating']['font_size'] . 'px',
 			'rating_star_size'   => $s['rating']['star_size'] . 'px',
+			// Perkie colours.
+			'perkie_accent'      => $s['colours']['perkie_accent'] ?? '#E7722F',
+			'perkie_tier_bronze' => $s['colours']['perkie_tier_bronze'] ?? '#b87333',
+			'perkie_tier_silver' => $s['colours']['perkie_tier_silver'] ?? '#a0aec0',
+			'perkie_tier_gold'   => $s['colours']['perkie_tier_gold'] ?? '#d69e2e',
+			'perkie_tier_vip'    => $s['colours']['perkie_tier_vip'] ?? '#E7722F',
 			// Border radius values.
 			'radius_small'       => $this->get_border_radius( 'small' ),
 			'radius_medium'      => $this->get_border_radius( 'medium' ),

@@ -118,7 +118,30 @@ $settings  = $brand_hub->get_settings();
 
 <div class="tracksies-card">
 	<h2><i class="fa-solid fa-globe"></i> <?php esc_html_e( 'Frontend Typography', 'trustie' ); ?></h2>
-	<p class="description"><?php esc_html_e( 'Your theme\'s fonts are used automatically for frontend widgets and review cards. No configuration needed.', 'trustie' ); ?></p>
+	<p class="description"><?php esc_html_e( 'Your theme\'s fonts are detected automatically. Set overrides below if auto-detection gets it wrong.', 'trustie' ); ?></p>
+
+	<table class="form-table">
+		<tr>
+			<th><label for="font_override_body"><?php esc_html_e( 'Body Font Override', 'trustie' ); ?></label></th>
+			<td>
+				<input type="text" id="font_override_body" name="brand_hub[fonts][override_body]"
+				       value="<?php echo esc_attr( $settings['fonts']['override_body'] ?? '' ); ?>"
+				       placeholder="<?php esc_attr_e( 'e.g. DM Sans', 'trustie' ); ?>"
+				       class="regular-text" />
+				<p class="description"><?php esc_html_e( 'Leave blank to use auto-detected theme font.', 'trustie' ); ?></p>
+			</td>
+		</tr>
+		<tr>
+			<th><label for="font_override_heading"><?php esc_html_e( 'Heading Font Override', 'trustie' ); ?></label></th>
+			<td>
+				<input type="text" id="font_override_heading" name="brand_hub[fonts][override_heading]"
+				       value="<?php echo esc_attr( $settings['fonts']['override_heading'] ?? '' ); ?>"
+				       placeholder="<?php esc_attr_e( 'e.g. DM Sans', 'trustie' ); ?>"
+				       class="regular-text" />
+				<p class="description"><?php esc_html_e( 'Leave blank to use auto-detected theme font.', 'trustie' ); ?></p>
+			</td>
+		</tr>
+	</table>
 </div>
 
 <div class="tracksies-card">

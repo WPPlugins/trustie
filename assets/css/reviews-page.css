@@ -22,9 +22,9 @@
 
 /* Container */
 .tracksies-reviews-page {
-	max-width: 1200px;
+	max-width: 80%;
 	margin: 0 auto;
-	padding: 20px 5%;
+	padding: 20px 0;
 	font-family: inherit;
 }
 
@@ -206,12 +206,12 @@
 }
 
 .tracksies-reviews-tab:hover {
-	border-bottom-color: var(--tracksies-color-primary);
+	border-bottom-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-reviews-tab--active,
 .tracksies-reviews-tab.active {
-	border-bottom-color: var(--tracksies-color-primary);
+	border-bottom-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-reviews-tab img {
@@ -266,12 +266,12 @@
 }
 
 .tracksies-search-input:focus {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-search-btn {
 	padding: 10px 16px;
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 	color: #fff;
 	border: none;
 	border-radius: 0 var(--tracksies-radius-small, 6px) var(--tracksies-radius-small, 6px) 0;
@@ -280,7 +280,7 @@
 }
 
 .tracksies-search-btn:hover {
-	background: color-mix(in srgb, var(--tracksies-color-primary) 85%, black);
+	background: color-mix(in srgb, var(--tracksies-color-primary, #3E7CB1) 85%, black);
 }
 
 .tracksies-reviews-filters {
@@ -302,7 +302,7 @@
 }
 
 .tracksies-reviews-filters select:focus {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-reviews-filters select:focus:not(:focus-visible) {
@@ -332,7 +332,7 @@
 }
 
 .tracksies-filter-checkbox input {
-	accent-color: var(--tracksies-color-primary);
+	accent-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-reviews-sort {
@@ -446,7 +446,7 @@
 .tracksies-reviews-loading i {
 	font-size: 32px;
 	margin-bottom: 15px;
-	color: var(--tracksies-color-primary);
+	color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .tracksies-reviews-loading.hidden {

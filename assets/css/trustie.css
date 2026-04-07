@@ -389,13 +389,13 @@ body.elementor-default .breakdown-fill {
 
 /* Google review styling */
 .trustie-widget__review--google {
-	border-left: 3px solid var(--tracksies-color-secondary);
+	border-left: 3px solid var(--tracksies-color-secondary, #2AA9A9);
 }
 
 /* Verified product review styling */
 .trustie-widget__review--product.trustie-widget__review--verified,
 .trustie-widget__review--site.trustie-widget__review--verified {
-	border-left: 3px solid var(--tracksies-color-primary);
+	border-left: 3px solid var(--tracksies-color-primary, #3E7CB1);
 }
 
 /* Empty state */
@@ -462,8 +462,8 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-widget__tab-btn.active {
-	background: var(--tracksies-color-primary);
-	border-color: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 	color: #fff;
 }
 
@@ -524,7 +524,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-widget__source-badge--testimonial {
-	color: var(--tracksies-color-secondary);
+	color: var(--tracksies-color-secondary, #2AA9A9);
 }
 
 /* ==========================================================================
@@ -627,7 +627,7 @@ body.elementor-default .breakdown-fill {
 	padding: 12px 20px;
 	border: none;
 	border-radius: var(--tracksies-radius-small, 6px);
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 	color: #fff;
 	font-size: 14px;
 	font-weight: 600;
@@ -834,7 +834,7 @@ body.elementor-default .breakdown-fill {
 	width: 32px;
 	height: 32px;
 	border: 3px solid var(--tracksies-color-border, #e0e0e0);
-	border-top-color: var(--tracksies-color-primary);
+	border-top-color: var(--tracksies-color-primary, #3E7CB1);
 	border-radius: 50%;
 	animation: tracksies-spin 0.8s linear infinite;
 }
@@ -1148,12 +1148,12 @@ body.elementor-default .breakdown-fill {
 /* Removed old .has-shadow and .has-hover classes - now using CSS variables directly */
 
 .trustie-review-card--verified {
-	border-left: 3px solid var(--tracksies-color-primary);
+	border-left: 3px solid var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-review-card--featured {
 	background: var(--tracksies-color-surface, #fff);
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 /* Card Header */
@@ -1278,7 +1278,7 @@ body.elementor-default .breakdown-fill {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 	color: #fff;
 	font-weight: 600;
 	font-size: 16px;
@@ -1345,7 +1345,7 @@ body.elementor-default .breakdown-fill {
 	padding: 16px;
 	background: var(--tracksies-color-background, #f5f5f5);
 	border-radius: var(--tracksies-radius-small, 6px);
-	border-left: 3px solid var(--tracksies-color-primary);
+	border-left: 3px solid var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-review-card__response-header {
@@ -1389,11 +1389,11 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-review-card__source--google {
-	color: var(--tracksies-color-primary);
+	color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-review-card__source--testimonial {
-	color: var(--tracksies-color-primary);
+	color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-review-card__source--site {
@@ -1419,7 +1419,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-review-card__helpful i {
-	color: var(--tracksies-color-primary);
+	color: var(--tracksies-color-primary, #3E7CB1);
 	margin-right: 4px;
 }
 
@@ -1615,12 +1615,12 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-form__dropzone:hover {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 	background: rgba(0, 115, 170, 0.02);
 }
 
 .trustie-form__dropzone.is-dragover {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 	background: rgba(0, 115, 170, 0.05);
 }
 
@@ -1971,12 +1971,12 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-yesno-btn:hover {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-yesno-btn.is-active {
-	background: var(--tracksies-color-primary);
-	border-color: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 	color: #fff;
 }
 
@@ -2083,8 +2083,8 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-upload-btn:hover {
-	border-color: var(--tracksies-color-primary);
-	color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
+	color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-upload-btn input[type="file"] {
@@ -2232,7 +2232,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-carousel__dot.is-active {
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 	transform: scale(1.2);
 }
 
@@ -2322,7 +2322,7 @@ body.elementor-default .breakdown-fill {
 
 	.trustie-widget__form-group input:focus,
 	.trustie-widget__form-group textarea:focus {
-		border-color: var(--tracksies-color-primary);
+		border-color: var(--tracksies-color-primary, #3E7CB1);
 	}
 
 	.trustie-widget__form-cancel {
@@ -2724,10 +2724,7 @@ body.elementor-default .breakdown-fill {
    Reviews Page (Shortcode)
    ========================================================================== */
 
-.trustie-reviews-page {
-	max-width: 80%;
-	margin: 0 auto;
-}
+/* Reviews page width is in reviews-page.css on .tracksies-reviews-page */
 
 /* Summary Section */
 .trustie-reviews-page__summary {

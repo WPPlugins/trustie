@@ -78,7 +78,7 @@
 }
 
 .trustie-form-row input[type="file"]:hover {
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-form-row .form-hint {
@@ -459,7 +459,7 @@
 .trustie-slider-prev:hover,
 .trustie-slider-next:hover {
 	background: var(--tracksies-color-background, #f5f5f5);
-	border-color: var(--tracksies-color-primary);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-slider-prev {
@@ -490,13 +490,13 @@
 }
 
 .trustie-slider-dot:hover {
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 	opacity: 0.7;
 }
 
 .trustie-slider-dot.active {
 	transform: scale(1.2);
-	background: var(--tracksies-color-primary);
+	background: var(--tracksies-color-primary, #3E7CB1);
 }
 
 /* ==========================================================================
