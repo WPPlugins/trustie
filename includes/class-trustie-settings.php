@@ -1792,6 +1792,39 @@ class Trustie_Settings {
 						<?php endif; ?>
 					</td>
 				</tr>
+				<tr>
+					<th scope="row">
+						<label for="testimonials_page_layout"><?php esc_html_e( 'Testimonials Layout', 'trustie' ); ?></label>
+					</th>
+					<td>
+						<?php $current_layout = $layout_settings['testimonials_page_layout'] ?? 'grid'; ?>
+						<select name="layout_settings[testimonials_page_layout]" id="testimonials_page_layout">
+							<option value="grid" <?php selected( $current_layout, 'grid' ); ?>><?php esc_html_e( 'Grid', 'trustie' ); ?></option>
+							<option value="list" <?php selected( $current_layout, 'list' ); ?>><?php esc_html_e( 'List', 'trustie' ); ?></option>
+							<option value="masonry" <?php selected( $current_layout, 'masonry' ); ?>><?php esc_html_e( 'Masonry', 'trustie' ); ?></option>
+						</select>
+						<p class="description">
+							<?php esc_html_e( 'Default layout for testimonial shortcodes. Can be overridden per shortcode.', 'trustie' ); ?>
+						</p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">
+						<label for="testimonials_page_columns"><?php esc_html_e( 'Testimonials Columns', 'trustie' ); ?></label>
+					</th>
+					<td>
+						<?php $current_columns = $layout_settings['testimonials_page_columns'] ?? 3; ?>
+						<select name="layout_settings[testimonials_page_columns]" id="testimonials_page_columns">
+							<option value="1" <?php selected( $current_columns, 1 ); ?>>1</option>
+							<option value="2" <?php selected( $current_columns, 2 ); ?>>2</option>
+							<option value="3" <?php selected( $current_columns, 3 ); ?>>3</option>
+							<option value="4" <?php selected( $current_columns, 4 ); ?>>4</option>
+						</select>
+						<p class="description">
+							<?php esc_html_e( 'Default number of columns for grid and masonry layouts. Can be overridden per shortcode.', 'trustie' ); ?>
+						</p>
+					</td>
+				</tr>
 			</table>
 
 			<?php submit_button( __( 'Save Display Settings', 'trustie' ) ); ?>
@@ -2874,7 +2907,9 @@ class Trustie_Settings {
 			$input    = wp_unslash( $_POST['layout_settings'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array input, individual fields sanitized below.
 			$settings = get_option( 'trustie_layout_settings', array() );
 
-			$settings['reviews_page_id'] = absint( $input['reviews_page_id'] ?? 0 );
+			$settings['reviews_page_id']             = absint( $input['reviews_page_id'] ?? 0 );
+			$settings['testimonials_page_layout']    = sanitize_text_field( $input['testimonials_page_layout'] ?? 'grid' );
+			$settings['testimonials_page_columns']   = absint( $input['testimonials_page_columns'] ?? 3 );
 
 			update_option( 'trustie_layout_settings', $settings );
 

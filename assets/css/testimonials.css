@@ -421,13 +421,14 @@
 
 .trustie-slider-track {
 	display: flex;
+	flex-wrap: nowrap;
 	transition: transform 0.5s ease;
 }
 
 .trustie-slider-slide {
 	flex: 0 0 100%;
 	min-width: 0;
-	padding: 0 1em;
+	padding: 0 50px;
 	box-sizing: border-box;
 }
 
@@ -459,7 +460,7 @@
 .trustie-slider-prev:hover,
 .trustie-slider-next:hover {
 	background: var(--tracksies-color-background, #f5f5f5);
-	border-color: var(--tracksies-color-primary, #3E7CB1);
+	border-color: var(--tracksies-rating-star-color, var(--tracksies-color-primary, #3E7CB1));
 }
 
 .trustie-slider-prev {

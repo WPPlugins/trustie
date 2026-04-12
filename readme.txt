@@ -4,7 +4,7 @@ Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.13
+Stable tag: 1.1.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,15 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.14 =
+* Fix: Removed dark mode styles from floating widget — widget now always renders with Brand Hub colours regardless of device theme
+* Fix: Testimonial slider track no longer wraps cards incorrectly
+* Fix: Slider navigation hover uses star colour variable instead of inline styles
+* Fix: Removed inline slider CSS in favour of CSS variables from Brand Hub
+
+= 1.1.13 =
+* Improvement: Font override fields and CSS variable fallbacks
 
 = 1.1.12 =
 * Fix: Body font now correctly inherits theme font (CSS sync from Pro)

@@ -183,24 +183,22 @@ class Trustie_Testimonials {
 			'trustie_testimonial_grid',
 		);
 
-		$has_shortcode = false;
-		if ( is_a( $post, 'WP_Post' ) ) {
-			foreach ( $shortcodes as $shortcode ) {
-				if ( has_shortcode( $post->post_content, $shortcode ) ) {
-					$has_shortcode = true;
-					break;
-				}
-			}
-		}
+		// Always enqueue on frontend — page builders (Bricks, Elementor) store
+		// content in post meta, so has_shortcode() on post_content misses them.
+		// Assets are lightweight and only activate when shortcode markup is present.
 
-		if ( ! $has_shortcode ) {
-			return;
-		}
+		// FontAwesome for star icons (bundled locally).
+		wp_enqueue_style(
+			'trustie-fontawesome',
+			TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css',
+			array(),
+			TRUSTIE_VERSION
+		);
 
 		wp_enqueue_style(
 			'trustie-testimonials',
 			TRUSTIE_PLUGIN_URL . 'assets/css/testimonials.css',
-			array(),
+			array( 'trustie-fontawesome' ),
 			TRUSTIE_VERSION
 		);
 
@@ -379,7 +377,7 @@ class Trustie_Testimonials {
 						<div class="trustie-star-input" data-star-color="<?php echo esc_attr( $star_color ); ?>">
 							<input type="hidden" name="rating" value="0" <?php echo esc_attr( 'yes' === $atts['require_rating'] ? 'required' : '' ); ?>>
 							<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
-								<span class="star" data-value="<?php echo esc_attr( $i ); ?>">&#9733;</span>
+								<span class="star" data-value="<?php echo esc_attr( $i ); ?>"><i class="fa-solid fa-star"></i></span>
 							<?php endfor; ?>
 						</div>
 					</div>
@@ -751,13 +749,7 @@ class Trustie_Testimonials {
 		ob_start();
 		?>
 		<?php
-		wp_register_style( 'trustie-slider-dynamic', false, array(), TRUSTIE_VERSION );
-		wp_enqueue_style( 'trustie-slider-dynamic' );
-		$slider_css  = '#' . esc_html( $slider_id ) . ' .trustie-slider-dot { background: ' . esc_html( $empty_color ) . '; }';
-		$slider_css .= '#' . esc_html( $slider_id ) . ' .trustie-slider-dot.active { background: ' . esc_html( $primary_color ) . '; }';
-		$slider_css .= '#' . esc_html( $slider_id ) . '.keyboard-focus { outline: 2px solid ' . esc_html( $primary_color ) . '; outline-offset: 2px; }';
-		$slider_css .= '#' . esc_html( $slider_id ) . ' .trustie-slider-prev:hover, #' . esc_html( $slider_id ) . ' .trustie-slider-next:hover { border-color: ' . esc_html( $settings['star_color'] ) . '; }';
-		wp_add_inline_style( 'trustie-slider-dynamic', wp_kses( $slider_css, array() ) );
+		// Slider styles use CSS variables from get_custom_css() — no inline overrides needed.
 		?>
 		<div id="<?php echo esc_attr( $slider_id ); ?>"
 			class="trustie-testimonial-slider <?php echo esc_attr( $atts['class'] ); ?>"
@@ -804,6 +796,7 @@ class Trustie_Testimonials {
 	 * @return string Grid HTML.
 	 */
 	public function render_grid_shortcode( $atts ) {
+		$atts = is_array( $atts ) ? $atts : array();
 		$atts['layout'] = 'grid';
 		return $this->render_testimonials_shortcode( $atts );
 	}
@@ -843,14 +836,14 @@ class Trustie_Testimonials {
 				<?php if ( 'yes' === $atts['show_rating'] && ! empty( $testimonial['rating'] ) ) : ?>
 					<div class="trustie-testimonial-rating">
 						<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
-							<span class="star" style="color: <?php echo esc_attr( $i <= $testimonial['rating'] ? $star_color : $empty_color ); ?>;">&#9733;</span>
+							<i class="fa-solid fa-star" style="color: <?php echo esc_attr( $i <= $testimonial['rating'] ? $star_color : $empty_color ); ?>;"></i>
 						<?php endfor; ?>
 					</div>
 				<?php endif; ?>
 
-				<blockquote class="trustie-testimonial-text">
+				<div class="trustie-testimonial-text">
 					<?php echo wp_kses_post( $testimonial['content'] ); ?>
-				</blockquote>
+				</div>
 
 				<div class="trustie-testimonial-author">
 					<span class="trustie-author-name"><?php echo esc_html( $testimonial['name'] ); ?></span>
@@ -1043,7 +1036,9 @@ class Trustie_Testimonials {
 				if ( $rating ) {
 					$settings = trustie_get_settings();
 					echo '<span style="color: ' . esc_attr( $settings['star_color'] ) . ';">';
-					echo wp_kses_post( str_repeat( '&#9733;', absint( $rating ) ) );
+					for ( $i = 0; $i < absint( $rating ); $i++ ) {
+						echo '<i class="fa-solid fa-star"></i>';
+					}
 					echo '</span>';
 					echo wp_kses_post( str_repeat( '&#9734;', 5 - absint( $rating ) ) );
 				} else {
