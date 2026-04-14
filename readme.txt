@@ -4,7 +4,7 @@ Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.14
+Stable tag: 1.1.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,9 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.15 =
+* Fix: Testimonial shortcode now respects the columns layout setting (was defaulting to 3 instead of 2 on fresh installs)
 
 = 1.1.14 =
 * Fix: Removed dark mode styles from floating widget — widget now always renders with Brand Hub colours regardless of device theme

@@ -654,7 +654,7 @@ class Trustie_Testimonials {
 		$atts = shortcode_atts( array(
 			'limit'       => 10,
 			'layout'      => $layout_settings['testimonials_page_layout'] ?? 'grid', // list, grid, masonry.
-			'columns'     => $layout_settings['testimonials_page_columns'] ?? 3,
+			'columns'     => $layout_settings['testimonials_page_columns'] ?? 2,
 			'show_rating' => 'yes',
 			'show_photo'  => 'yes',
 			'show_date'   => 'no',
