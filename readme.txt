@@ -4,7 +4,7 @@ Tags: reviews, testimonials, google reviews, ratings, stars
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.15
+Stable tag: 1.1.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -202,6 +202,14 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.16 =
+* Fix: Floating widget review summary now renders "Based on N reviews" and the sources line on separate lines instead of collapsing inline
+* Fix: Widget star colours respect Brand Hub variable with fallback
+* Fix: Review request cron recovers cleanly from a stalled state
+* Improvement: Review tile polish — uppercase labels, smaller scale indicator, 2-col grid for custom fields, slider rendering for scale fields
+* Improvement: Custom form fields hidden on reviews-archive tiles (belong on product page only)
+* Fix: Feature registration cleanup — removed ghost toggles and duplicates
 
 = 1.1.15 =
 * Fix: Testimonial shortcode now respects the columns layout setting (was defaulting to 3 instead of 2 on fresh installs)

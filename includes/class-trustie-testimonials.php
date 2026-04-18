@@ -125,17 +125,11 @@ class Trustie_Testimonials {
 			'all_items'             => __( 'All Testimonials', 'trustie' ),
 		);
 
-		// Determine menu location.
-		// Show under Trustie menu if it exists (created by settings class).
-		// The menu slug is 'trustie' when standalone, 'tracksies' when Tracksies HQ is active.
-		// Hide from menu entirely when feature is disabled (CPT still exists for data safety).
+		// Hide the CPT from the admin menu entirely — testimonials are managed
+		// via the Testimonials tab on the Trustie admin page (page=tracksies-trustie).
+		// show_ui stays true so direct URLs (edit.php?post_type=..., post.php?post=...)
+		// still work for editing individual testimonials from the tab's action links.
 		$show_menu = false;
-		if ( $this->is_feature_enabled() ) {
-			$show_menu = 'trustie';
-			if ( defined( 'TRACKSIES_PLUGIN_FILE' ) ) {
-				$show_menu = 'tracksies';
-			}
-		}
 
 		$args = array(
 			'labels'              => $labels,
@@ -203,7 +197,7 @@ class Trustie_Testimonials {
 		);
 
 		// Add inline CSS with Brand Hub variables.
-		wp_add_inline_style( 'trustie-testimonials', wp_kses( $this->get_custom_css(), array() ) );
+		wp_add_inline_style( 'trustie-testimonials', $this->get_custom_css() );
 
 		wp_enqueue_script(
 			'trustie-testimonials',
@@ -317,7 +311,7 @@ class Trustie_Testimonials {
 		wp_register_style( 'trustie-testimonial-form-dynamic', false, array(), TRUSTIE_VERSION );
 		wp_enqueue_style( 'trustie-testimonial-form-dynamic' );
 		wp_add_inline_style( 'trustie-testimonial-form-dynamic',
-			wp_kses( '#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: ' . esc_html( $star_color ) . '; box-shadow: 0 0 0 3px ' . esc_html( $star_color ) . '22; }', array() )
+			'#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: ' . esc_html( $star_color ) . '; box-shadow: 0 0 0 3px ' . esc_html( $star_color ) . '22; }'
 		);
 		?>
 		<div id="<?php echo esc_attr( $form_id ); ?>" class="trustie-testimonial-form-wrap <?php echo esc_attr( $atts['class'] ); ?>"

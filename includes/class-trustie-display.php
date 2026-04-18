@@ -1130,9 +1130,10 @@ class Trustie_Display {
 					'product_name' => esc_html( $product_name ),
 					'product_url'  => esc_url( $product_url ),
 				), array(
-					'show_product' => (bool) $show_product,
-					'show_source'  => false,
-					'show_helpful' => false,
+					'show_product'       => (bool) $show_product,
+					'show_source'        => false,
+					'show_helpful'       => false,
+					'show_custom_fields' => false,
 				) ) );
 				?>
 			<?php endforeach; ?>
@@ -1270,9 +1271,10 @@ class Trustie_Display {
 							'product_name' => esc_html( $product_name ),
 							'product_url'  => esc_url( $product_url ),
 						), array(
-							'show_product' => (bool) $show_product,
-							'show_source'  => false,
-							'show_helpful' => false,
+							'show_product'       => (bool) $show_product,
+							'show_source'        => false,
+							'show_helpful'       => false,
+							'show_custom_fields' => false,
 						) ) );
 					endforeach;
 					?>

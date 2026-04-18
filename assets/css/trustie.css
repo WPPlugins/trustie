@@ -184,7 +184,7 @@ body.elementor-default .breakdown-fill {
 	align-items: center;
 	gap: 8px;
 	border: none;
-	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary));
+	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-widget-header-text, #fff);
 	font-size: 14px;
 	font-weight: normal;
@@ -195,7 +195,7 @@ body.elementor-default .breakdown-fill {
 
 /* Hover effects only when enabled via Brand Hub */
 .has-hover .trustie-widget__tab:hover {
-	background: var(--tracksies-color-secondary, var(--tracksies-widget-header-bg));
+	background: var(--tracksies-color-secondary, var(--tracksies-widget-header-bg, #2AA9A9));
 	box-shadow: var(--tracksies-shadow-card-hover, none);
 }
 
@@ -257,7 +257,7 @@ body.elementor-default .breakdown-fill {
 	align-items: center;
 	justify-content: space-between;
 	padding: 16px 20px;
-	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary));
+	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary, #3E7CB1));
 	border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 	flex-shrink: 0;
 }
@@ -382,6 +382,7 @@ body.elementor-default .breakdown-fill {
 
 /* Sources line in aggregate */
 .trustie-widget__sources {
+	display: block;
 	font-size: 11px;
 	color: var(--tracksies-color-text-light, #666);
 	margin-top: 4px;
@@ -414,7 +415,7 @@ body.elementor-default .breakdown-fill {
 	padding: 14px 24px;
 	border: none;
 	border-radius: var(--tracksies-radius-medium, 8px);
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-button-primary-text, #fff);
 	font-size: 15px;
 	font-weight: normal;
@@ -423,7 +424,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-widget__cta:hover {
-	background: var(--tracksies-color-secondary, var(--tracksies-color-primary));
+	background: var(--tracksies-color-secondary, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-button-secondary-text, #fff);
 	transform: var(--tracksies-hover-lift, none);
 }
@@ -486,12 +487,12 @@ body.elementor-default .breakdown-fill {
 
 .trustie-widget__footer .trustie-widget__cta {
 	margin-top: 0;
-	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary));
+	background: var(--tracksies-widget-header-bg, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-widget-header-text, #fff);
 }
 
 .trustie-widget__footer .trustie-widget__cta:hover {
-	background: var(--tracksies-color-secondary, var(--tracksies-color-primary));
+	background: var(--tracksies-color-secondary, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-button-secondary-text, #fff);
 }
 
@@ -815,6 +816,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-widget__aggregate-count {
+	display: block;
 	font-size: 14px;
 	color: var(--tracksies-color-text-light, #666);
 }
@@ -1138,6 +1140,8 @@ body.elementor-default .breakdown-fill {
 	color: inherit;
 	box-shadow: var(--tracksies-shadow-card, none);
 	transition: box-shadow var(--tracksies-transition-fast, 0s), transform var(--tracksies-transition-fast, 0s);
+	/* Container context for the custom-fields grid to collapse below 400px card width. */
+	container-type: inline-size;
 }
 
 .trustie-review-card:hover {
@@ -1334,7 +1338,7 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-review-card__product a:hover {
-	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary));
+	background: var(--tracksies-button-primary-bg, var(--tracksies-color-primary, #3E7CB1));
 	color: var(--tracksies-button-primary-text, #fff);
 	text-decoration: none;
 }
@@ -1423,14 +1427,18 @@ body.elementor-default .breakdown-fill {
 	margin-right: 4px;
 }
 
-/* Custom Fields Display */
+/* Custom Fields Display — two-column grid with bordered panel (matches Designer's 1px border pattern).
+   Card root is the container (see .trustie-review-card :: container-type: inline-size below)
+   so the grid can collapse to a single column when the card itself is narrow. */
 .trustie-review-card__custom-fields {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
 	gap: 8px 16px;
 	margin-bottom: 16px;
-	padding: 12px;
+	padding: 12px 16px;
+	font-size: 0.9em;
 	background: var(--tracksies-color-background, #f9f9f9);
+	border: 1px solid var(--tracksies-color-border, #e5e5e5);
 	border-radius: var(--tracksies-radius-small, 6px);
 }
 
@@ -1438,16 +1446,54 @@ body.elementor-default .breakdown-fill {
 	display: flex;
 	align-items: baseline;
 	gap: 6px;
-	font-size: var(--tracksies-font-size-small, 13px);
 }
 
 .trustie-review-card__field-label {
 	color: var(--tracksies-color-text-light, #666);
 	font-weight: 500;
+	font-size: 0.9em;
+	text-transform: uppercase;
 }
 
 .trustie-review-card__field-value {
 	color: var(--tracksies-color-text, #333);
+}
+
+/* Scale fields sit inside a single grid cell with the label stacked above
+   the slider track. Slider visuals come from .trustie-metric__scale* in
+   review-summary.css (shared with the summary panel — same classes,
+   consistent look). Two sliders flow side-by-side in the default 2-col
+   layout; they collapse to one column via the container query below 400px. */
+.trustie-review-card__custom-field--scale {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+}
+
+.trustie-review-card__custom-field--scale .trustie-review-card__field-value {
+	display: block;
+	width: 100%;
+}
+
+/* Tile-scoped slider indicator — 15px instead of the summary panel's 18px
+   so the dot doesn't overwhelm the narrower grid-column track. */
+.trustie-review-card__custom-field--scale .trustie-metric__scale-indicator {
+	width: 15px;
+	height: 15px;
+}
+
+/* When the card itself is narrower than 400px, collapse to a single column. */
+@container (max-width: 400px) {
+	.trustie-review-card__custom-fields {
+		grid-template-columns: 1fr;
+	}
+}
+
+.trustie-review-card__yesno {
+	display: inline-block;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--tracksies-color-text, #332927);
 }
 
 /* ==========================================================================
@@ -2127,6 +2173,10 @@ body.elementor-default .breakdown-fill {
 .trustie-submit-btn:disabled {
 	opacity: 0.6;
 	cursor: not-allowed;
+}
+
+.trustie-submit-loading {
+	display: none;
 }
 
 /* Form Message */

@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRUSTIE_CARD_RENDERER_VERSION' ) || class_exists( 'Trustie_Card_Renderer', false ) ) {
 	return;
 }
-define( 'TRUSTIE_CARD_RENDERER_VERSION', '1.0.0' );
+define( 'TRUSTIE_CARD_RENDERER_VERSION', '1.1.0' );
 define( 'TRUSTIE_CARD_RENDERER_LOADED', true ); // Backward compat.
 
 /**
@@ -158,11 +158,21 @@ class Trustie_Card_Renderer {
 			<?php if ( $options['show_custom_fields'] && ! empty( $data['custom_fields'] ) ) : ?>
 				<?php $public_fields = $this->get_public_custom_fields( $data['custom_fields'], $data['form_id'] ?? 0 ); ?>
 				<?php if ( ! empty( $public_fields ) ) : ?>
+					<?php
+					// Enqueue summary stylesheet when any scale field is present (provides .trustie-metric__scale* styles).
+					foreach ( $public_fields as $f ) {
+						if ( 'scale' === ( $f['type'] ?? '' ) && wp_style_is( 'trustie-review-summary', 'registered' ) ) {
+							wp_enqueue_style( 'trustie-review-summary' );
+							break;
+						}
+					}
+					?>
 					<div class="trustie-review-card__custom-fields">
-						<?php foreach ( $public_fields as $field_label => $field_value ) : ?>
-							<div class="trustie-review-card__custom-field">
-								<span class="trustie-review-card__field-label"><?php echo esc_html( $field_label ); ?>:</span>
-								<span class="trustie-review-card__field-value"><?php echo esc_html( $this->format_field_value( $field_value ) ); ?></span>
+						<?php foreach ( $public_fields as $field ) : ?>
+							<?php $is_scale = 'scale' === ( $field['type'] ?? '' ); ?>
+							<div class="trustie-review-card__custom-field<?php echo $is_scale ? ' trustie-review-card__custom-field--scale' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Hardcoded class string. ?>">
+								<span class="trustie-review-card__field-label"><?php echo esc_html( $field['label'] ); ?>:</span>
+								<span class="trustie-review-card__field-value"><?php echo wp_kses_post( $this->format_field_value( $field['value'], $field['type'], $field ) ); ?></span>
 							</div>
 						<?php endforeach; ?>
 					</div>
@@ -467,18 +477,21 @@ class Trustie_Card_Renderer {
 	/**
 	 * Get public (non-internal) custom fields for display.
 	 *
-	 * Filters out internal-only fields based on form configuration.
+	 * Filters out internal-only fields and resolves the original human-readable label
+	 * and field type from the form definition (since the stored key is sanitized).
 	 *
-	 * @param array $custom_fields Submitted custom field values.
+	 * @param array $custom_fields Submitted custom field values (key => value).
 	 * @param int   $form_id       Form ID (if available).
-	 * @return array Filtered custom fields (label => value).
+	 * @return array Numeric array of [ 'label' => string, 'value' => mixed, 'type' => string ].
 	 */
 	private function get_public_custom_fields( $custom_fields, $form_id = 0 ) {
 		if ( empty( $custom_fields ) || ! is_array( $custom_fields ) ) {
 			return array();
 		}
 
-		// If we have a form ID and Trustie Pro Forms is available, check internal_only and demographic.
+		// Build a lookup map from sanitized key to { label, type } from the form definition.
+		// Also collect keys to exclude (internal_only and demographic).
+		$field_map     = array();
 		$excluded_keys = array();
 		if ( $form_id && class_exists( 'Trustie_Pro_Forms' ) ) {
 			$forms_handler = Trustie_Pro_Forms::get_instance();
@@ -486,31 +499,98 @@ class Trustie_Card_Renderer {
 			if ( $form ) {
 				$fields = json_decode( $form->fields, true ) ?: array();
 				foreach ( $fields as $field ) {
-					// Exclude internal-only and demographic fields from body display.
-					if ( ! empty( $field['internal_only'] ) || ! empty( $field['demographic'] ) ) {
-						$excluded_keys[] = sanitize_key( $field['label'] ?? '' );
+					$key = sanitize_key( $field['label'] ?? '' );
+					if ( '' === $key ) {
+						continue;
 					}
+					if ( ! empty( $field['internal_only'] ) || ! empty( $field['demographic'] ) ) {
+						$excluded_keys[] = $key;
+						continue;
+					}
+					$field_map[ $key ] = array(
+						'label'     => $field['label'] ?? $key,
+						'type'      => $field['type'] ?? '',
+						'min_label' => $field['min_label'] ?? '',
+						'mid_label' => $field['mid_label'] ?? '',
+						'max_label' => $field['max_label'] ?? '',
+					);
 				}
 			}
 		}
 
+		// Fallback: if no form_id was provided or the form lookup yielded nothing,
+		// scan ALL forms to resolve labels/types. Handles legacy reviews (seeded or
+		// submitted before form_id tracking) where the review doesn't know which
+		// form it came from. First match for a given sanitized key wins.
+		// Cached per-request via static so repeated renders don't re-query.
+		if ( empty( $field_map ) && class_exists( 'Trustie_Pro_Forms' ) ) {
+			static $all_forms_field_map = null;
+			static $all_forms_excluded  = null;
+			if ( null === $all_forms_field_map ) {
+				$all_forms_field_map = array();
+				$all_forms_excluded  = array();
+				$forms_handler       = Trustie_Pro_Forms::get_instance();
+				$all_forms           = $forms_handler->get_all_forms();
+				foreach ( $all_forms as $form ) {
+					$fields = json_decode( $form->fields, true ) ?: array();
+					foreach ( $fields as $field ) {
+						$key = sanitize_key( $field['label'] ?? '' );
+						if ( '' === $key ) {
+							continue;
+						}
+						if ( ! empty( $field['internal_only'] ) || ! empty( $field['demographic'] ) ) {
+							$all_forms_excluded[] = $key;
+							continue;
+						}
+						if ( ! isset( $all_forms_field_map[ $key ] ) ) {
+							$all_forms_field_map[ $key ] = array(
+								'label'     => $field['label'] ?? $key,
+								'type'      => $field['type'] ?? '',
+								'min_label' => $field['min_label'] ?? '',
+								'mid_label' => $field['mid_label'] ?? '',
+								'max_label' => $field['max_label'] ?? '',
+							);
+						}
+					}
+				}
+			}
+			$field_map     = $all_forms_field_map;
+			$excluded_keys = array_merge( $excluded_keys, $all_forms_excluded );
+		}
+
 		$excluded_keys = array_unique( $excluded_keys );
 
-		// Filter and format the custom fields.
+		// Build the public list — resolve labels and types from the form definition.
 		$public_fields = array();
-		foreach ( $custom_fields as $label => $value ) {
-			// Skip internal and demographic fields (demographics render in author-info area).
-			if ( in_array( sanitize_key( $label ), $excluded_keys, true ) ) {
+		foreach ( $custom_fields as $key => $value ) {
+			$sanitized_key = sanitize_key( $key );
+
+			// Skip internal/demographic fields.
+			if ( in_array( $sanitized_key, $excluded_keys, true ) ) {
 				continue;
 			}
 
-			// Skip empty values.
+			// Skip empty values (but allow "0" since it's a valid rating/scale value).
 			if ( empty( $value ) && '0' !== $value ) {
 				continue;
 			}
 
-			// Use the label as-is (it's already the display label).
-			$public_fields[ $label ] = $value;
+			$resolved = $field_map[ $sanitized_key ] ?? array(
+				'label'     => $key,
+				'type'      => '',
+				'min_label' => '',
+				'mid_label' => '',
+				'max_label' => '',
+			);
+
+			$public_fields[] = array(
+				'label'     => $resolved['label'],
+				'value'     => $value,
+				'type'      => $resolved['type'],
+				'min_label' => $resolved['min_label'] ?? '',
+				'mid_label' => $resolved['mid_label'] ?? '',
+				'max_label' => $resolved['max_label'] ?? '',
+			);
 		}
 
 		return $public_fields;
@@ -519,32 +599,79 @@ class Trustie_Card_Renderer {
 	/**
 	 * Format a custom field value for display.
 	 *
-	 * @param mixed $value Field value (string or array).
-	 * @return string Formatted value.
+	 * Returns plain text by default, or HTML for icon-based field types (yesno, scale).
+	 * Callers must use wp_kses_post() on the output, not esc_html().
+	 *
+	 * @param mixed  $value Field value (string or array).
+	 * @param string $type  Field type from the form definition (e.g., 'yesno', 'rating', 'scale').
+	 * @param array  $field Full field row (for scale labels: min_label, mid_label, max_label).
+	 * @return string Formatted value (may contain safe HTML).
 	 */
-	private function format_field_value( $value ) {
+	private function format_field_value( $value, $type = '', $field = array() ) {
 		if ( is_array( $value ) ) {
 			return implode( ', ', array_map( 'esc_html', $value ) );
 		}
 
-		// Format special values.
-		if ( 'yes' === $value ) {
-			return __( 'Yes', 'trustie' );
-		}
-		if ( 'no' === $value ) {
-			return __( 'No', 'trustie' );
+		// Yes/No fields render as tick or cross icons.
+		if ( 'yesno' === $type ) {
+			if ( 'yes' === $value ) {
+				return '<span class="trustie-review-card__yesno trustie-review-card__yesno--yes" aria-label="' . esc_attr__( 'Yes', 'trustie' ) . '">&#10003;</span>';
+			}
+			if ( 'no' === $value ) {
+				return '<span class="trustie-review-card__yesno trustie-review-card__yesno--no" aria-label="' . esc_attr__( 'No', 'trustie' ) . '">&#10007;</span>';
+			}
 		}
 
-		// Format star ratings (1-5).
+		// Scale fields render as a dot-on-track slider — same visual as the summary's
+		// average renderer (review-summary.css :: .trustie-metric__scale*).
+		// Min/mid/max labels intentionally omitted on individual tiles — they clutter
+		// the narrow grid columns. The summary panel still renders them for context.
+		if ( 'scale' === $type && is_numeric( $value ) ) {
+			$min     = 1;
+			$max     = 9;
+			$val     = max( $min, min( $max, (int) $value ) );
+			$percent = round( ( ( $val - $min ) / ( $max - $min ) ) * 100 );
+
+			ob_start();
+			?>
+			<span class="trustie-metric__scale" role="img" aria-label="<?php echo esc_attr( sprintf( /* translators: 1: rating value, 2: scale max */ __( '%1$d out of %2$d', 'trustie' ), $val, $max ) ); ?>">
+				<span class="trustie-metric__scale-track">
+					<span class="trustie-metric__scale-line"></span>
+					<?php for ( $i = $min; $i <= $max; $i++ ) : ?>
+						<span class="trustie-metric__scale-dot"></span>
+					<?php endfor; ?>
+					<span class="trustie-metric__scale-indicator" style="left: <?php echo esc_attr( $percent ); ?>%;"></span>
+				</span>
+			</span>
+			<?php
+			return ob_get_clean();
+		}
+
+		// Rating fields render as stars.
+		if ( 'rating' === $type && is_numeric( $value ) ) {
+			$stars = '';
+			for ( $i = 0; $i < (int) $value; $i++ ) {
+				$stars .= '★';
+			}
+			return esc_html( $stars );
+		}
+
+		// Fallback formatting (when type is unknown — older reviews without form info).
+		if ( 'yes' === $value ) {
+			return esc_html__( 'Yes', 'trustie' );
+		}
+		if ( 'no' === $value ) {
+			return esc_html__( 'No', 'trustie' );
+		}
 		if ( is_numeric( $value ) && $value >= 1 && $value <= 5 ) {
 			$stars = '';
 			for ( $i = 0; $i < (int) $value; $i++ ) {
 				$stars .= '★';
 			}
-			return $stars;
+			return esc_html( $stars );
 		}
 
-		return (string) $value;
+		return esc_html( (string) $value );
 	}
 }
 
