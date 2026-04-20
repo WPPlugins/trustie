@@ -39,7 +39,7 @@ class Tracksies_Helpers {
 		}
 
 		// Check email settings for email-related keys.
-		$email_keys = array( 'email_from_name', 'email_from_email', 'from_name', 'from_email', 'max_per_week', 'high_value_threshold', 'digest_send_time' );
+		$email_keys = array( 'email_from_name', 'email_from_email', 'from_name', 'from_email', 'max_per_week', 'high_value_threshold' );
 		if ( in_array( $key, $email_keys, true ) ) {
 			$email_settings = get_option( 'tracksies_email_settings', array() );
 			$unprefixed_key = str_replace( 'email_', '', $key );
@@ -270,12 +270,12 @@ class Tracksies_Helpers {
 	 */
 	public static function get_status_label( $status ) {
 		$labels = array(
-			'active'       => __( 'Active', 'trustie' ),
-			'vip'          => __( 'VIP', 'trustie' ),
-			'at_risk'      => __( 'At Risk', 'trustie' ),
-			'churned'      => __( 'Churned', 'trustie' ),
-			'flagged'      => __( 'Flagged', 'trustie' ),
-			'do_not_serve' => __( 'Do Not Serve', 'trustie' ),
+			'active'       => __( 'Active', 'tracksies' ),
+			'vip'          => __( 'VIP', 'tracksies' ),
+			'at_risk'      => __( 'At Risk', 'tracksies' ),
+			'churned'      => __( 'Churned', 'tracksies' ),
+			'flagged'      => __( 'Flagged', 'tracksies' ),
+			'do_not_serve' => __( 'Do Not Serve', 'tracksies' ),
 		);
 		return $labels[ $status ] ?? ucfirst( str_replace( '_', ' ', $status ) );
 	}
@@ -414,7 +414,7 @@ class Tracksies_Helpers {
 	 */
 	public static function is_rate_limited( $action, $max_attempts = 5, $window = 60 ) {
 		$ip   = self::get_client_ip();
-		$key  = 'tracksies_rate_limit_' . substr( md5( $action . '_' . $ip ), 0, 20 );
+		$key  = 'trl_' . substr( md5( $action . '_' . $ip ), 0, 20 );
 		$data = get_transient( $key );
 
 		if ( false === $data ) {

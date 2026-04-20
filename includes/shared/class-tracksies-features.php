@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_FEATURES_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_FEATURES_VERSION', '2.0.0' );
+define( 'TRACKSIES_FEATURES_VERSION', '1.5.0' );
 define( 'TRACKSIES_FEATURES_LOADED', true ); // Backward compat.
 
 // Always define the helper functions (even if class already exists from another plugin).
@@ -250,7 +250,7 @@ class Tracksies_Features {
 				'hq.tags.price_sensitivity' => array( 'parent' => 'hq.tags', 'default' => true ),
 				'hq.tags.engagement' => array( 'parent' => 'hq.tags', 'default' => true ),
 				'hq.tags.flags' => array( 'parent' => 'hq.tags', 'default' => true ),
-				'hq.interactions' => array( 'parent' => 'modules.hq', 'default' => false ),
+				'hq.interactions' => array( 'parent' => 'modules.hq', 'default' => true ),
 				'hq.aliases' => array( 'parent' => 'modules.hq', 'default' => false ),
 				'hq.audit_log' => array( 'parent' => 'modules.hq', 'default' => true ),
 				'hq.intel_panel' => array( 'parent' => 'modules.hq', 'default' => true ),
@@ -269,14 +269,12 @@ class Tracksies_Features {
 				'hq.emails' => array( 'parent' => 'modules.hq', 'default' => true ),
 				'hq.emails.store_alerts' => array( 'parent' => 'hq.emails', 'default' => true ),
 				'hq.emails.customer' => array( 'parent' => 'hq.emails', 'default' => true ),
-				'hq.emails.digest' => array( 'parent' => 'hq.emails', 'default' => false ),
 				'hq.status_emails' => array( 'parent' => 'hq.emails', 'default' => true ),
 				'hq.status_emails.packed' => array( 'parent' => 'hq.status_emails', 'default' => false ),
 				'hq.status_emails.shipped' => array( 'parent' => 'hq.status_emails', 'default' => true ),
 				'hq.status_emails.ready_pickup' => array( 'parent' => 'hq.status_emails', 'default' => true ),
 				'hq.status_alerts' => array( 'parent' => 'hq.emails', 'default' => true ),
 				'hq.seller_emails' => array( 'parent' => 'hq.emails', 'default' => true ),
-				'hq.review_requests' => array( 'parent' => 'hq.emails', 'default' => true ),
 				// PDF Documents.
 				'hq.pdf' => array( 'parent' => 'modules.hq', 'default' => false ),
 				'hq.pdf.invoices' => array( 'parent' => 'hq.pdf', 'default' => true ),
@@ -284,8 +282,7 @@ class Tracksies_Features {
 				'hq.pdf.email_attachment' => array( 'parent' => 'hq.pdf', 'default' => false ),
 				'hq.pdf.frontend_download' => array( 'parent' => 'hq.pdf', 'default' => false ),
 				'hq.pdf.sequential_numbers' => array( 'parent' => 'hq.pdf', 'default' => false ),
-				// Form Capture.
-				'hq.form_capture' => array( 'parent' => 'modules.hq', 'default' => false ),
+				// Form Capture — parked for future development. Code exists but not user-facing.
 				// Backend Processing (split packing, returns, priority rules).
 				'hq.packing_dashboard' => array( 'parent' => 'modules.hq', 'default' => true ),
 				'hq.split_packing' => array( 'parent' => 'modules.hq', 'default' => true ),
@@ -295,10 +292,6 @@ class Tracksies_Features {
 				'hq.split_packing.auto_refund' => array( 'parent' => 'hq.split_packing.unavailable', 'default' => true ),
 				'hq.returns' => array( 'parent' => 'modules.hq', 'default' => true ),
 				'hq.priority_rules' => array( 'parent' => 'modules.hq', 'default' => true ),
-				'hq.reports' => array( 'parent' => 'modules.hq', 'default' => false ),
-				// Integrations.
-				'integrations.wp_fusion' => array( 'parent' => null, 'default' => false ),
-				'integrations.review_import' => array( 'parent' => null, 'default' => true ),
 			) );
 		}
 
@@ -353,6 +346,9 @@ class Tracksies_Features {
 				// Tab features (children of staff_dashboard).
 				'packsie.returns_tab' => array( 'parent' => 'packsie.staff_dashboard', 'default' => true ),
 				'packsie.customers_tab' => array( 'parent' => 'packsie.staff_dashboard', 'default' => true ),
+				// Frontend Dashboards.
+				'packsie.frontend' => array( 'parent' => 'modules.packsie', 'default' => true ),
+				'packsie.returns_frontend' => array( 'parent' => 'modules.packsie', 'default' => true ),
 				// Staff Management.
 				'packsie.staff' => array( 'parent' => 'modules.packsie', 'default' => false ),
 			) );
@@ -758,7 +754,7 @@ class Tracksies_Features {
 					'description' => __( 'Log notes, complaints, preferences, and other customer interactions.', 'tracksies' ),
 					'parent'      => 'modules.hq',
 					'category'    => 'modules',
-					'default'     => false,
+					'default'     => true,
 				),
 				'hq.aliases' => array(
 					'label'       => __( 'Customer Aliases', 'tracksies' ),
@@ -866,13 +862,6 @@ class Tracksies_Features {
 					'category'    => 'modules',
 					'default'     => true,
 				),
-				'hq.emails.digest' => array(
-					'label'       => __( 'Daily Digest', 'tracksies' ),
-					'description' => __( 'Daily summary email of store activity.', 'tracksies' ),
-					'parent'      => 'hq.emails',
-					'category'    => 'modules',
-					'default'     => false,
-				),
 				'hq.status_emails' => array(
 					'label'       => __( 'Status Change Emails', 'tracksies' ),
 					'description' => __( 'Send customer emails when order status changes (Packed, Shipped, Ready).', 'tracksies' ),
@@ -911,13 +900,6 @@ class Tracksies_Features {
 				'hq.seller_emails' => array(
 					'label'       => __( 'Seller Emails', 'tracksies' ),
 					'description' => __( 'Branded emails to customers from the store.', 'tracksies' ),
-					'parent'      => 'hq.emails',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'hq.review_requests' => array(
-					'label'       => __( 'Review Request Emails', 'tracksies' ),
-					'description' => __( 'Automated emails asking customers for reviews after purchase.', 'tracksies' ),
 					'parent'      => 'hq.emails',
 					'category'    => 'modules',
 					'default'     => true,
@@ -965,15 +947,6 @@ class Tracksies_Features {
 					'category'    => 'modules',
 					'default'     => false,
 				),
-				// Form Capture.
-				'hq.form_capture' => array(
-					'label'       => __( 'Form Capture', 'tracksies' ),
-					'description' => __( 'Capture contact form submissions and link to customers.', 'tracksies' ),
-					'parent'      => 'modules.hq',
-					'category'    => 'modules',
-					'default'     => false,
-				),
-
 				// Backend Processing (packing dashboard, split packing, returns, priority rules).
 				'hq.packing_dashboard' => array(
 					'label'       => __( 'Backend Packing & Fulfilment', 'tracksies' ),
@@ -1028,29 +1001,6 @@ class Tracksies_Features {
 					'label'       => __( 'Priority Rules', 'tracksies' ),
 					'description' => __( 'Configurable rules to prioritise orders by shipping method, customer status, order value, products, and more.', 'tracksies' ),
 					'parent'      => 'modules.hq',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'hq.reports' => array(
-					'label'       => __( 'Scheduled Reports', 'tracksies' ),
-					'description' => __( 'Automated email digests with store activity summaries (daily/weekly). For interactive analytics, use Squizzie.', 'tracksies' ),
-					'parent'      => 'modules.hq',
-					'category'    => 'modules',
-					'default'     => false,
-				),
-
-				// Integrations (with Woo).
-				'integrations.wp_fusion' => array(
-					'label'       => __( 'WP Fusion', 'tracksies' ),
-					'description' => __( 'Sync Tracksies data with your CRM and marketing automation tools.', 'tracksies' ),
-					'parent'      => null,
-					'category'    => 'integrations',
-					'default'     => false,
-				),
-				'integrations.review_import' => array(
-					'label'       => __( 'Review Import', 'tracksies' ),
-					'description' => __( 'Import reviews from other platforms into Trustie.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
 					'category'    => 'modules',
 					'default'     => true,
 				),
@@ -1436,6 +1386,20 @@ class Tracksies_Features {
 					'label'       => __( 'Customers Tab', 'tracksies' ),
 					'description' => __( 'Customer search and profiles tab in the staff dashboard.', 'tracksies' ),
 					'parent'      => 'packsie.staff_dashboard',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.frontend' => array(
+					'label'       => __( 'Packing Frontend', 'tracksies' ),
+					'description' => __( 'Frontend packing dashboard shortcode.', 'tracksies' ),
+					'parent'      => 'modules.packsie',
+					'category'    => 'modules',
+					'default'     => true,
+				),
+				'packsie.returns_frontend' => array(
+					'label'       => __( 'Returns Frontend', 'tracksies' ),
+					'description' => __( 'Customer-facing returns portal in My Account.', 'tracksies' ),
+					'parent'      => 'modules.packsie',
 					'category'    => 'modules',
 					'default'     => true,
 				),

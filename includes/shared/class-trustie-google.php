@@ -303,12 +303,19 @@ class Trustie_Google {
 			return '';
 		}
 
+		// Default layout follows the global card_layout setting (Trustie > Settings > Layout).
+		// Shortcode attribute still overrides per-instance.
+		$layout_settings = get_option( 'trustie_layout_settings', array() );
+		$default_layout  = in_array( ( $layout_settings['card_layout'] ?? '' ), array( 'grid', 'masonry' ), true )
+			? $layout_settings['card_layout']
+			: 'grid';
+
 		$atts = shortcode_atts( array(
 			'place_id'    => '',
 			'limit'       => 5,
 			'min_rating'  => 0,
 			'show_photos' => 'true',
-			'layout'      => 'grid', // grid, list, carousel, masonry
+			'layout'      => $default_layout, // grid, list, carousel, masonry
 			'columns'     => 2,
 		), $atts, 'tracksies_google_reviews' );
 

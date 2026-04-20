@@ -181,10 +181,13 @@ class Trustie_Testimonials {
 		// content in post meta, so has_shortcode() on post_content misses them.
 		// Assets are lightweight and only activate when shortcode markup is present.
 
-		// FontAwesome for star icons (bundled locally).
+		// FontAwesome for star icons (bundled locally). Filterable so Pro
+		// (which bundles its own fuller FA) can point this at the shared
+		// copy instead of Free's duplicate.
+		$fa_url = apply_filters( 'trustie_fontawesome_url', TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css' );
 		wp_enqueue_style(
 			'trustie-fontawesome',
-			TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css',
+			$fa_url,
 			array(),
 			TRUSTIE_VERSION
 		);
@@ -647,7 +650,9 @@ class Trustie_Testimonials {
 
 		$atts = shortcode_atts( array(
 			'limit'       => 10,
-			'layout'      => $layout_settings['testimonials_page_layout'] ?? 'grid', // list, grid, masonry.
+			// Pro sites read the global card_layout (Trustie > Settings > Layout). Free sites
+			// fall back to the per-testimonial layout setting they already have.
+			'layout'      => $layout_settings['card_layout'] ?? $layout_settings['testimonials_page_layout'] ?? 'grid',
 			'columns'     => $layout_settings['testimonials_page_columns'] ?? 2,
 			'show_rating' => 'yes',
 			'show_photo'  => 'yes',

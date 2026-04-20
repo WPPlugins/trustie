@@ -487,6 +487,17 @@ class Trustie_Display {
 			return;
 		}
 
+		// Cache the rendered JSON-LD per product. Schema only changes when
+		// reviews change — a 15-min TTL caps staleness without requiring
+		// per-product cache busting from every review hook. JSON-LD consumers
+		// tolerate 15-min lag fine.
+		$cache_key = 'trustie_schema_' . $product->get_id();
+		$cached    = get_transient( $cache_key );
+		if ( false !== $cached ) {
+			wp_print_inline_script_tag( $cached, array( 'type' => 'application/ld+json' ) );
+			return;
+		}
+
 		// Get reviews for individual review schema.
 		$reviews = $this->get_product_reviews( $product->get_id(), array(
 			'number' => 10,
@@ -561,10 +572,10 @@ class Trustie_Display {
 			);
 		}
 
-		wp_print_inline_script_tag(
-			wp_json_encode( $schema ),
-			array( 'type' => 'application/ld+json' )
-		);
+		$schema_json = wp_json_encode( $schema );
+		set_transient( $cache_key, $schema_json, 15 * MINUTE_IN_SECONDS );
+
+		wp_print_inline_script_tag( $schema_json, array( 'type' => 'application/ld+json' ) );
 	}
 
 	/**
@@ -730,9 +741,10 @@ class Trustie_Display {
 	 */
 	public function enqueue_widget_styles() {
 		// FontAwesome for star icons (bundled locally for WordPress.org compliance).
+		$fa_url = apply_filters( 'trustie_fontawesome_url', TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css' );
 		wp_enqueue_style(
 			'trustie-fontawesome',
-			TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css',
+			$fa_url,
 			array(),
 			'6.5.1'
 		);

@@ -105,6 +105,13 @@ class Trustie_Admin {
 			$comment_id = absint( wp_unslash( $_GET['review_id'] ) );
 			wp_set_comment_status( $comment_id, 'approve' );
 
+			if ( class_exists( 'Tracksies_Debug' ) ) {
+				Tracksies_Debug::info( 'trustie', 'Review approved from admin: #' . $comment_id, array(
+					'review_id' => $comment_id,
+					'by_user'   => get_current_user_id(),
+				) );
+			}
+
 			wp_safe_redirect( add_query_arg( array(
 				'page'    => 'trustie-all-reviews',
 				'message' => 'approved',
@@ -119,6 +126,13 @@ class Trustie_Admin {
 
 			$comment_id = absint( wp_unslash( $_GET['review_id'] ) );
 			wp_set_comment_status( $comment_id, 'trash' );
+
+			if ( class_exists( 'Tracksies_Debug' ) ) {
+				Tracksies_Debug::info( 'trustie', 'Review rejected (trashed) from admin: #' . $comment_id, array(
+					'review_id' => $comment_id,
+					'by_user'   => get_current_user_id(),
+				) );
+			}
 
 			wp_safe_redirect( add_query_arg( array(
 				'page'    => 'trustie-all-reviews',

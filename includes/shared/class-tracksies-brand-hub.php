@@ -1593,6 +1593,13 @@ class Tracksies_Brand_Hub {
 		}
 
 		// Strategy 2: Fetch via HTTP (handles CDN URLs, mismatched domains, etc.).
+		// Reject URLs that wp_http_validate_url() refuses — this blocks non-HTTP(S)
+		// schemes and loopback/private addresses, preventing SSRF to internal
+		// metadata endpoints even though the logo URL is admin-saved.
+		if ( ! wp_http_validate_url( $url ) ) {
+			return '';
+		}
+
 		$response = wp_remote_get( $url, array( 'timeout' => 10, 'sslverify' => false ) );
 		if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
 			$data         = wp_remote_retrieve_body( $response );

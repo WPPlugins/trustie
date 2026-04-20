@@ -395,9 +395,10 @@ class Trustie_Settings {
 		wp_enqueue_script( 'wp-color-picker' );
 
 		// FontAwesome for icons (bundled locally for WordPress.org compliance).
+		$fa_url = apply_filters( 'trustie_fontawesome_url', TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css' );
 		wp_enqueue_style(
 			'trustie-fontawesome',
-			TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css',
+			$fa_url,
 			array(),
 			'6.5.1'
 		);
@@ -721,7 +722,8 @@ class Trustie_Settings {
 			<title><?php esc_html_e( 'Preview', 'trustie' ); ?></title>
 			<?php
 			// Inline FontAwesome CSS for WP.org compliance (no <link> tags in standalone docs).
-			$fa_path = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome.css';
+			// Filterable so Pro can point at the shared full-FA file on disk.
+			$fa_path = apply_filters( 'trustie_fontawesome_dir', TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome.css' );
 			if ( file_exists( $fa_path ) ) :
 				global $wp_filesystem;
 				if ( ! function_exists( 'WP_Filesystem' ) ) {
@@ -1693,7 +1695,6 @@ class Trustie_Settings {
 							<li><?php esc_html_e( 'Photo reviews', 'trustie' ); ?></li>
 							<li><?php esc_html_e( 'Google Reviews import', 'trustie' ); ?></li>
 							<li><?php esc_html_e( 'Helpful voting', 'trustie' ); ?></li>
-							<li><?php esc_html_e( 'Review incentives', 'trustie' ); ?></li>
 							<li><?php esc_html_e( 'And much more...', 'trustie' ); ?></li>
 						</ul>
 						<a href="https://tracksies.com" class="button button-primary" target="_blank"><?php esc_html_e( 'Learn More', 'trustie' ); ?></a>

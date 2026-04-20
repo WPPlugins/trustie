@@ -937,6 +937,35 @@ body.elementor-default .breakdown-fill {
 	}
 }
 
+/* Masonry variant — CSS columns replace the grid. Uses the shared .trustie-columns-N
+   class (applied alongside the cols-N class) so card layout is consistent with
+   reviews page and Google reviews masonry. */
+.trustie-layout-masonry.trustie-reviews-grid {
+	display: block;
+	column-gap: 20px;
+}
+
+.trustie-layout-masonry.trustie-reviews-grid > * {
+	break-inside: avoid;
+	margin-bottom: 20px;
+}
+
+.trustie-layout-masonry.trustie-columns-1 { columns: 1; }
+.trustie-layout-masonry.trustie-columns-2 { columns: 2; }
+.trustie-layout-masonry.trustie-columns-3 { columns: 3; }
+.trustie-layout-masonry.trustie-columns-4 { columns: 4; }
+
+@media (max-width: 992px) {
+	.trustie-layout-masonry.trustie-columns-3,
+	.trustie-layout-masonry.trustie-columns-4 { columns: 2; }
+}
+
+@media (max-width: 600px) {
+	.trustie-layout-masonry.trustie-columns-2,
+	.trustie-layout-masonry.trustie-columns-3,
+	.trustie-layout-masonry.trustie-columns-4 { columns: 1; }
+}
+
 /* Review Controls (filter/sort) */
 .trustie-reviews-shortcode {
 	width: 100%;
@@ -1451,8 +1480,6 @@ body.elementor-default .breakdown-fill {
 .trustie-review-card__field-label {
 	color: var(--tracksies-color-text-light, #666);
 	font-weight: 500;
-	font-size: 0.9em;
-	text-transform: uppercase;
 }
 
 .trustie-review-card__field-value {
@@ -1473,13 +1500,6 @@ body.elementor-default .breakdown-fill {
 .trustie-review-card__custom-field--scale .trustie-review-card__field-value {
 	display: block;
 	width: 100%;
-}
-
-/* Tile-scoped slider indicator — 15px instead of the summary panel's 18px
-   so the dot doesn't overwhelm the narrower grid-column track. */
-.trustie-review-card__custom-field--scale .trustie-metric__scale-indicator {
-	width: 15px;
-	height: 15px;
 }
 
 /* When the card itself is narrower than 400px, collapse to a single column. */

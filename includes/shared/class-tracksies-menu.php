@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_MENU_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_MENU_VERSION', '1.0.0' );
+define( 'TRACKSIES_MENU_VERSION', '1.1.0' );
 define( 'TRACKSIES_MENU_LOADED', true ); // Backward compat.
 
 // Always define the helper function (even if class already exists from another plugin).
@@ -122,7 +122,7 @@ class Tracksies_Menu {
 	 * Remove the duplicate submenu WordPress creates for the parent.
 	 */
 	public function remove_duplicate_submenu() {
-		remove_submenu_page( 'tracksies', 'trustie' );
+		remove_submenu_page( 'tracksies', 'tracksies' );
 	}
 
 	/**
@@ -195,7 +195,11 @@ class Tracksies_Menu {
 	/**
 	 * Render the main Tracksies dashboard.
 	 *
-	 * This is a placeholder - plugins can override via filter.
+	 * Plugins can override via filter. By default, clicking the top-level
+	 * Tracksies menu redirects to the first registered submenu. A plugin can
+	 * claim the landing page by hooking tracksies_dashboard_target and
+	 * returning its own slug (e.g. HQ claims its dashboard when installed;
+	 * Pro falls back to tracksies-trustie when HQ is absent).
 	 */
 	public function render_dashboard() {
 		/**
@@ -206,22 +210,34 @@ class Tracksies_Menu {
 		$content = apply_filters( 'tracksies_dashboard_content', '' );
 
 		if ( ! empty( $content ) ) {
-			echo wp_kses_post( $content ); // Dashboard content from tracksies_dashboard_content filter.
+			echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			return;
 		}
 
-		// Redirect to the first available submenu instead of showing a placeholder.
+		// Default: first registered submenu (whichever plugin claimed it earliest).
 		global $submenu;
-		$target = 'tracksies-designer'; // Default to Designer.
+		$default_target = 'tracksies-designer';
 		if ( ! empty( $submenu['tracksies'] ) ) {
-			// Get first submenu that isn't the parent itself.
 			foreach ( $submenu['tracksies'] as $item ) {
 				if ( ! empty( $item[2] ) && 'tracksies' !== $item[2] ) {
-					$target = $item[2];
+					$default_target = $item[2];
 					break;
 				}
 			}
 		}
+
+		/**
+		 * Filter the submenu slug the top-level Tracksies menu should land on.
+		 *
+		 * Plugins can claim the top-level click by returning their own submenu
+		 * slug. Whichever plugin is "highest-value home" under the current
+		 * install set should hook this at an appropriate priority.
+		 *
+		 * @param string $target Default target slug (first registered submenu).
+		 */
+		$target = apply_filters( 'tracksies_dashboard_target', $default_target );
+		$target = sanitize_key( $target );
+
 		wp_safe_redirect( admin_url( 'admin.php?page=' . $target ) );
 		exit;
 	}
@@ -239,12 +255,13 @@ class Tracksies_Menu {
 		if ( ! $star_color ) {
 			return;
 		}
-		wp_register_style( 'tracksies-menu-icon', false, array(), TRACKSIES_MENU_VERSION );
-		wp_enqueue_style( 'tracksies-menu-icon' );
-		wp_add_inline_style(
-			'tracksies-menu-icon',
-			wp_kses( '#toplevel_page_tracksies .wp-menu-image svg { fill: ' . $star_color . ' !important; }', array() )
-		);
+		?>
+		<style>
+			#toplevel_page_tracksies .wp-menu-image svg {
+				fill: <?php echo esc_attr( $star_color ); ?> !important;
+			}
+		</style>
+		<?php
 	}
 
 	/**

@@ -145,9 +145,10 @@ class Trustie_Reviews_Page {
 		);
 
 		// Enqueue FontAwesome (bundled locally for WordPress.org compliance).
+		$fa_url = apply_filters( 'trustie_fontawesome_url', TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css' );
 		wp_enqueue_style(
 			'trustie-fontawesome',
-			TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome.css',
+			$fa_url,
 			array(),
 			'6.5.1'
 		);

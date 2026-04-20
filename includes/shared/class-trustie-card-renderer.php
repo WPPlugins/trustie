@@ -232,7 +232,22 @@ class Trustie_Card_Renderer {
 			<?php if ( $options['show_response'] && ! empty( $data['response'] ) ) : ?>
 				<div class="trustie-review-card__response">
 					<div class="trustie-review-card__response-header">
-						<strong><?php echo esc_html( get_bloginfo( 'name' ) ); ?></strong>
+						<?php
+						/**
+						 * Filter the label shown above an owner response.
+						 *
+						 * Defaults to a neutral "Our reply" rather than get_bloginfo('name'),
+						 * because many merchants have SEO-heavy site names like
+						 * "Best Organic Skincare Australia — Free Shipping" which read
+						 * awkwardly when attributed to a personal reply. Filter if
+						 * you want to use the site name or a custom brand label.
+						 *
+						 * @param string $label Default label.
+						 * @param array  $data  Normalized review data.
+						 */
+						$response_label = apply_filters( 'trustie_review_response_label', __( 'Our reply', 'trustie' ), $data );
+						?>
+						<strong><?php echo esc_html( $response_label ); ?></strong>
 						<?php if ( ! empty( $data['response_date'] ) ) : ?>
 							<span><?php echo esc_html( $data['response_date'] ); ?></span>
 						<?php endif; ?>
