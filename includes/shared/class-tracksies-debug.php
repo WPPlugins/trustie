@@ -407,7 +407,7 @@ class Tracksies_Debug {
 			);
 		}
 
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
 			$plugins['trustie'] = array(
 				'label' => __( 'Trustie', 'trustie' ),
 				'icon'  => 'fa-star',

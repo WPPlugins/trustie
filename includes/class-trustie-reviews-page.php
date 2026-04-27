@@ -44,13 +44,9 @@ class Trustie_Reviews_Page {
 	 * Constructor.
 	 */
 	private function __construct() {
-		// Only register shortcodes if Pro's Reviews Page isn't active.
-		// This ensures Pro's version takes precedence when Pro is installed.
-		if ( ! class_exists( 'Trustie_Pro_Reviews_Page' ) ) {
-			add_shortcode( 'trustie_reviews_page', array( $this, 'render_shortcode' ) );
-			add_shortcode( 'trustie_all_reviews', array( $this, 'render_shortcode' ) );
-			add_shortcode( 'tracksies_reviews_page', array( $this, 'render_shortcode' ) );
-		}
+		add_shortcode( 'trustie_reviews_page', array( $this, 'render_shortcode' ) );
+		add_shortcode( 'trustie_all_reviews', array( $this, 'render_shortcode' ) );
+		add_shortcode( 'tracksies_reviews_page', array( $this, 'render_shortcode' ) );
 
 		// AJAX handlers.
 		add_action( 'wp_ajax_trustie_load_reviews', array( $this, 'ajax_load_reviews' ) );
@@ -86,17 +82,27 @@ class Trustie_Reviews_Page {
 	 * @return string
 	 */
 	public function render_shortcode( $atts ) {
+		// Default grid_layout / columns follow the global Card Layout setting
+		// (Trustie > Settings > Display Settings). Per-shortcode attributes still override.
+		$layout_settings = get_option( 'trustie_layout_settings', array() );
+		$default_grid    = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
+			? $layout_settings['testimonials_page_layout']
+			: 'grid';
+		$default_columns = absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ?: 2;
+		$cols_tablet     = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );
+		$cols_mobile     = max( 1, min( 2, absint( $layout_settings['testimonials_page_columns_mobile'] ?? 1 ) ) );
+
 		$atts = shortcode_atts(
 			array(
 				'per_page'     => 12,
-				'columns'      => 2,
+				'columns'      => $default_columns,
 				'show_summary' => true,
 				'show_filters' => false,
 				'show_product' => true,
 				'types'        => 'all', // all, product, google, testimonial
 				'product_id'   => 0,
 				'layout'       => 'tabbed', // default or tabbed
-				'grid_layout'  => 'grid', // grid or masonry
+				'grid_layout'  => $default_grid, // grid or masonry
 				'heading'      => '',
 				'description'  => '',
 				'show_tabs'    => true,
@@ -254,16 +260,55 @@ class Trustie_Reviews_Page {
 				'columns-' . esc_attr( $atts['columns'] ),
 				'trustie-columns-' . esc_attr( $atts['columns'] ),
 			);
-			if ( 'masonry' === $atts['grid_layout'] ) {
+			if ( 'masonry' === $atts['grid_layout'] || 'masonry' === $atts['layout'] ) {
 				$grid_classes[] = 'trustie-layout-masonry';
 			}
+			$grid_style = sprintf(
+				'--trustie-cols-desktop: %d; --trustie-cols-tablet: %d; --trustie-cols-mobile: %d;',
+				absint( $atts['columns'] ),
+				$cols_tablet,
+				$cols_mobile
+			);
 			?>
-			<div class="<?php echo esc_attr( implode( ' ', $grid_classes ) ); ?>">
+			<div class="<?php echo esc_attr( implode( ' ', $grid_classes ) ); ?>" style="<?php echo esc_attr( $grid_style ); ?>">
 				<div class="tracksies-reviews-loading">
 					<i class="fa-solid fa-spinner fa-spin"></i>
 					<span><?php esc_html_e( 'Loading reviews...', 'trustie' ); ?></span>
 				</div>
 			</div>
+
+			<?php
+			// "See N more reviews on Google" CTA. Places API caps the displayed
+			// count at 5, but the API also returns the merchant's full review
+			// total — show that gap as a link to the merchant's Google profile
+			// so visitors can read every review.
+			$google_remaining = 0;
+			$google_url       = '';
+			if ( class_exists( 'Trustie_Google' ) && $this->is_feature_enabled( 'google_reviews' ) && ( empty( $atts['types'] ) || in_array( $atts['types'], array( 'all', 'google' ), true ) ) ) {
+				$google_data = Trustie_Google::get_instance()->get_reviews();
+				if ( ! is_wp_error( $google_data ) && is_array( $google_data ) ) {
+					$google_total     = (int) ( $google_data['total_reviews'] ?? 0 );
+					$google_displayed = count( $google_data['reviews'] ?? array() );
+					$google_remaining = max( 0, $google_total - $google_displayed );
+					$google_url       = $google_data['place_url'] ?? '';
+				}
+			}
+			?>
+			<?php if ( $google_remaining > 0 && ! empty( $google_url ) ) : ?>
+				<div class="tracksies-google-more">
+					<a href="<?php echo esc_url( $google_url ); ?>" target="_blank" rel="noopener noreferrer" class="tracksies-google-more-btn">
+						<i class="fa-brands fa-google"></i>
+						<?php
+						printf(
+							/* translators: %d: number of additional reviews available on Google */
+							esc_html( _n( 'See %d more review on Google', 'See %d more reviews on Google', $google_remaining, 'trustie' ) ),
+							(int) $google_remaining
+						);
+						?>
+						<i class="fa-solid fa-external-link-alt"></i>
+					</a>
+				</div>
+			<?php endif; ?>
 
 			<div class="tracksies-reviews-pagination">
 				<button type="button" class="tracksies-load-more" style="display:none;">
@@ -993,8 +1038,7 @@ class Trustie_Reviews_Page {
 	 */
 	private function is_feature_enabled( $feature ) {
 		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			$key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.' . $feature : 'trustie_free.' . $feature;
-			return tracksies_feature_enabled( $key );
+			return tracksies_feature_enabled( 'trustie_free.' . $feature );
 		}
 
 		// Default to true if feature system not loaded (standalone mode).

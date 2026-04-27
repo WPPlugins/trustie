@@ -295,31 +295,8 @@ class Tracksies_Features {
 			) );
 		}
 
-		// Trustie features - only if Trustie Pro is installed.
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$this->feature_definitions = array_merge( $this->feature_definitions, array(
-				'modules.trustie' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
-				// Reviews parent toggle (requires WooCommerce).
-				'trustie.reviews' => array( 'parent' => 'modules.trustie', 'default' => true, 'requires' => 'woocommerce' ),
-				'trustie.custom_forms' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.regulated_products' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.ugc' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.site_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
-				'trustie.floating_widget' => array( 'parent' => 'modules.trustie', 'default' => true ),
-				'trustie.sequences' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.moderation' => array( 'parent' => 'modules.trustie', 'default' => true ),
-				'trustie.google_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
-				'trustie.trustpilot_reviews' => array( 'parent' => 'modules.trustie', 'default' => true ),
-				'trustie.import_wizard' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.helpful_voting' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.product_reviews' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.review_title' => array( 'parent' => 'trustie.reviews', 'default' => true ),
-				'trustie.qa' => array( 'parent' => 'trustie.reviews', 'default' => true, 'requires' => 'woocommerce' ),
-				'trustie.merchant_feed' => array( 'parent' => 'modules.trustie', 'default' => false, 'requires' => 'woocommerce' ),
-				// Testimonials parent toggle.
-				'trustie.testimonials' => array( 'parent' => 'modules.trustie', 'default' => true ),
-			) );
-		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
+		// Trustie Free features.
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
 			// Trustie Free features - basic features available without Pro.
 			$this->feature_definitions = array_merge( $this->feature_definitions, array(
 				'modules.trustie_free' => array( 'parent' => null, 'default' => true, 'category' => 'modules' ),
@@ -1126,144 +1103,9 @@ class Tracksies_Features {
 		}
 
 		// =====================================================
-		// TRUSTIE FEATURES - Only if Trustie Pro is installed
+		// TRUSTIE FREE FEATURES
 		// =====================================================
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$this->feature_definitions = array_merge( $this->feature_definitions, array(
-				'modules.trustie' => array(
-					'label'       => __( 'Tracksies Trustie', 'tracksies' ),
-					'description' => __( 'Premium reviews and testimonials system with custom forms, photo uploads, and smart email sequences.', 'tracksies' ),
-					'parent'      => null,
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				// ---- REVIEWS ----
-				'trustie.reviews' => array(
-					'label'       => __( 'Reviews', 'tracksies' ),
-					'description' => __( 'Product and store reviews from customers. Collect feedback on purchases, display star ratings, and build social proof for your products.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-					'requires'    => 'woocommerce',
-				),
-				'trustie.custom_forms' => array(
-					'label'       => __( 'Custom Review Forms', 'tracksies' ),
-					'description' => __( 'Create custom review forms with multiple questions beyond just star rating and text.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.regulated_products' => array(
-					'label'       => __( 'Regulated Products', 'tracksies' ),
-					'description' => __( 'Add reviewer guidance, forced moderation, and keyword flagging for products subject to advertising regulations.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.ugc' => array(
-					'label'       => __( 'Photo Reviews', 'tracksies' ),
-					'description' => __( 'Allow customers to upload photos with their reviews.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-					'trustie.site_reviews' => array(
-					'label'       => __( 'Site Reviews', 'tracksies' ),
-					'description' => __( 'Collect general store/brand reviews separate from product reviews. Works without WooCommerce.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.floating_widget' => array(
-					'label'       => __( 'Floating Review/Testimonial Widget', 'tracksies' ),
-					'description' => __( 'Show a floating tab on your site that slides out to display reviews and testimonials.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.sequences' => array(
-					'label'       => __( 'Smart Email Sequences', 'tracksies' ),
-					'description' => __( 'Send multiple review request reminders with automatic stop when review is received.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.google_reviews' => array(
-					'label'       => __( 'Google Reviews', 'tracksies' ),
-					'description' => __( 'Display Google Business reviews on your site via Places API.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.trustpilot_reviews' => array(
-					'label'       => __( 'Trustpilot Reviews', 'tracksies' ),
-					'description' => __( 'Display Trustpilot reviews on your site via API or TrustBox widget.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.import_wizard' => array(
-					'label'       => __( 'Import Reviews', 'tracksies' ),
-					'description' => __( 'Migrate reviews from WooCommerce, other review plugins, or CSV files with field mapping.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.helpful_voting' => array(
-					'label'       => __( 'Helpful Voting', 'tracksies' ),
-					'description' => __( 'Add "Was this helpful?" voting buttons to reviews. Customers can upvote useful reviews.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.product_reviews' => array(
-					'label'       => __( 'Product Page Reviews', 'tracksies' ),
-					'description' => __( 'Replace WooCommerce default reviews tab with enhanced Tracksies reviews on product pages.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.review_title' => array(
-					'label'       => __( 'Review Titles', 'tracksies' ),
-					'description' => __( 'Allow customers to add a title/headline to their reviews.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				'trustie.qa' => array(
-					'label'       => __( 'Q&A System', 'tracksies' ),
-					'description' => __( 'Product questions and answers. Customers can ask questions and get answers from other customers or staff.', 'tracksies' ),
-					'parent'      => 'trustie.reviews',
-					'category'    => 'modules',
-					'default'     => true,
-					'requires'    => 'woocommerce',
-				),
-				'trustie.merchant_feed' => array(
-					'label'       => __( 'Google Merchant Feed', 'tracksies' ),
-					'description' => __( 'Generate product review feeds for Google Merchant Center to show star ratings in Google Shopping.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => false,
-					'requires'    => 'woocommerce',
-				),
-				// ---- TESTIMONIALS ----
-				'trustie.testimonials' => array(
-					'label'       => __( 'Testimonials', 'tracksies' ),
-					'description' => __( 'Service-based endorsements from clients. Collect and display testimonials for your services, consulting, or professional work.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-				// ---- SHARED FEATURES ----
-				'trustie.moderation' => array(
-					'label'       => __( 'Moderation Queue', 'tracksies' ),
-					'description' => __( 'Review and approve submissions before publishing. Includes approve/reject controls and owner responses.', 'tracksies' ),
-					'parent'      => 'modules.trustie',
-					'category'    => 'modules',
-					'default'     => true,
-				),
-			) );
-		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
 			// =====================================================
 			// TRUSTIE FREE FEATURES - Basic features without Pro
 			// =====================================================

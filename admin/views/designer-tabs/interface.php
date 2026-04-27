@@ -4,7 +4,7 @@
  *
  * UI styles: shadows, animations, border radius.
  *
- * @package Trustie_Pro
+ * @package Trustie
  * @since 1.2.0
  */
 

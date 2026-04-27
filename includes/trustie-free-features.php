@@ -62,6 +62,10 @@ function trustie_free_register_features( $features_manager ) {
 			'parent'  => 'modules.trustie_free',
 			'default' => true,
 		),
+		'trustie_free.import_tools' => array(
+			'parent'  => 'modules.trustie_free',
+			'default' => true,
+		),
 	) );
 }
 add_action( 'tracksies_register_features', 'trustie_free_register_features' );
@@ -132,6 +136,13 @@ function trustie_free_register_features_late( $features_manager ) {
 			'category'    => 'modules',
 			'default'     => true,
 		),
+		'trustie_free.import_tools' => array(
+			'label'       => __( 'Import Tools', 'tracksies' ),
+			'description' => __( 'One-time migration utilities — convert WordPress comments to reviews, sync product ratings, and import from other testimonial plugins. Disable once your data is in place to declutter the admin nav.', 'tracksies' ),
+			'parent'      => 'modules.trustie_free',
+			'category'    => 'modules',
+			'default'     => true,
+		),
 	) );
 
 	// Register feature groups for Trustie Free module tile UI.
@@ -150,7 +161,7 @@ function trustie_free_register_features_late( $features_manager ) {
 			'admin' => array(
 				'label'    => __( 'Admin Tools', 'tracksies' ),
 				'icon'     => 'fa-screwdriver-wrench',
-				'features' => array( 'trustie_free.moderation' ),
+				'features' => array( 'trustie_free.moderation', 'trustie_free.import_tools' ),
 			),
 			'integrations' => array(
 				'label'    => __( 'Integrations', 'tracksies' ),

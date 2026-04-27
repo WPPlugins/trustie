@@ -85,12 +85,10 @@ class Trustie_Google {
 
 		if ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
 			$css_url = TRUSTIE_PLUGIN_URL . $css_file;
-		} elseif ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
-			$css_url = TRUSTIE_PRO_PLUGIN_URL . $css_file;
 		}
 
 		if ( $css_url ) {
-			$version = defined( 'TRUSTIE_VERSION' ) ? TRUSTIE_VERSION : ( defined( 'TRUSTIE_PRO_VERSION' ) ? TRUSTIE_PRO_VERSION : '1.0.0' );
+			$version = defined( 'TRUSTIE_VERSION' ) ? TRUSTIE_VERSION : '1.0.0';
 			wp_register_style( 'trustie-google-reviews', $css_url, array(), $version );
 		}
 	}
@@ -297,9 +295,7 @@ class Trustie_Google {
 	 * @return string HTML output.
 	 */
 	public function shortcode_google_reviews( $atts ) {
-		// Check feature - support both Pro and Free keys.
-		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
-		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( 'trustie_free.google_reviews' ) ) {
 			return '';
 		}
 
@@ -482,9 +478,7 @@ class Trustie_Google {
 	 * @return string HTML output.
 	 */
 	public function shortcode_google_badge( $atts ) {
-		// Check feature - support both Pro and Free keys.
-		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
-		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( 'trustie_free.google_reviews' ) ) {
 			return '';
 		}
 

@@ -518,14 +518,7 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 				'status' => 'pass',
 			);
 		}
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$system_info['tracksies']['trustie'] = array(
-				'label'  => __( 'Trustie Pro', 'trustie' ),
-				'value'  => 'v' . TRUSTIE_PRO_VERSION,
-				'status' => 'pass',
-			);
-		}
-		if ( defined( 'TRUSTIE_VERSION' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
 			$system_info['tracksies']['trustie_free'] = array(
 				'label'  => __( 'Trustie Free', 'trustie' ),
 				'value'  => 'v' . TRUSTIE_VERSION,
@@ -690,8 +683,8 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 		if ( defined( 'TRACKSIES_PIPELINE_VERSION' ) ) {
 			$output .= "Tracksies Pipeline: v" . TRACKSIES_PIPELINE_VERSION . "\n";
 		}
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$output .= "Trustie Pro: v" . TRUSTIE_PRO_VERSION . "\n";
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
+			$output .= "Trustie Free: v" . TRUSTIE_VERSION . "\n";
 		}
 		$output .= "\n";
 
@@ -965,9 +958,7 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
 			$log .= "Tracksies HQ: v" . TRACKSIES_HQ_VERSION . "\n";
 		}
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$log .= "Trustie Pro: v" . TRUSTIE_PRO_VERSION . "\n";
-		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_VERSION' ) ) {
 			$log .= "Trustie Free: v" . TRUSTIE_VERSION . "\n";
 		}
 		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {

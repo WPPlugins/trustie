@@ -359,31 +359,35 @@
 	outline-offset: 2px;
 }
 
-/* Reviews Grid */
+/* Reviews Grid — column count driven by inline CSS variables emitted by the
+   shortcode (--trustie-cols-desktop, --trustie-cols-tablet, --trustie-cols-mobile).
+   Settings are at Trustie > Settings > Display Settings > Card Columns. */
 .tracksies-reviews-grid {
 	display: grid;
+	grid-template-columns: repeat(var(--trustie-cols-desktop, 2), 1fr);
 	gap: 20px;
 	min-height: 200px;
 }
 
-.tracksies-reviews-grid.columns-1 {
-	grid-template-columns: 1fr;
+@media (max-width: 1024px) {
+	.tracksies-reviews-grid {
+		grid-template-columns: repeat(var(--trustie-cols-tablet, 2), 1fr);
+	}
 }
 
-.tracksies-reviews-grid.columns-2 {
-	grid-template-columns: repeat(2, 1fr);
-}
-
-.tracksies-reviews-grid.columns-3 {
-	grid-template-columns: repeat(3, 1fr);
+@media (max-width: 650px) {
+	.tracksies-reviews-grid {
+		grid-template-columns: repeat(var(--trustie-cols-mobile, 1), 1fr);
+	}
 }
 
 /* ==========================================================================
-   Layout: Masonry
+   Layout: Masonry — same per-breakpoint columns via CSS variables.
    ========================================================================== */
 
 .trustie-layout-masonry.tracksies-reviews-grid {
 	display: block;
+	columns: var(--trustie-cols-desktop, 2);
 	column-gap: 20px;
 }
 
@@ -392,42 +396,15 @@
 	margin-bottom: 20px;
 }
 
-/* Masonry respects column count */
-.trustie-layout-masonry.trustie-columns-1 {
-	columns: 1;
-}
-
-.trustie-layout-masonry.trustie-columns-2 {
-	columns: 2;
-}
-
-.trustie-layout-masonry.trustie-columns-3 {
-	columns: 3;
-}
-
-.trustie-layout-masonry.trustie-columns-4 {
-	columns: 4;
-}
-
-/* Masonry responsive - reduce columns on smaller screens */
 @media (max-width: 1024px) {
-	.trustie-layout-masonry.trustie-columns-4 {
-		columns: 3;
+	.trustie-layout-masonry.tracksies-reviews-grid {
+		columns: var(--trustie-cols-tablet, 2);
 	}
 }
 
-@media (max-width: 768px) {
-	.trustie-layout-masonry.trustie-columns-3,
-	.trustie-layout-masonry.trustie-columns-4 {
-		columns: 2;
-	}
-}
-
-@media (max-width: 480px) {
-	.trustie-layout-masonry.trustie-columns-2,
-	.trustie-layout-masonry.trustie-columns-3,
-	.trustie-layout-masonry.trustie-columns-4 {
-		columns: 1;
+@media (max-width: 650px) {
+	.trustie-layout-masonry.tracksies-reviews-grid {
+		columns: var(--trustie-cols-mobile, 1);
 	}
 }
 

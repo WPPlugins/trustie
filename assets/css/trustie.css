@@ -2975,27 +2975,6 @@ body.elementor-default .breakdown-fill {
 	color: var(--tracksies-color-text-light, #6b7280);
 }
 
-/* ==========================================================================
-   Reviewer Demographics (card author info)
-   ========================================================================== */
-
-.trustie-review-card__demographics {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 12px;
-	margin-top: 2px;
-}
-
-.trustie-review-card__demographic {
-	font-size: 12px;
-	color: var(--tracksies-color-text-light, #6b7280);
-}
-
-.trustie-review-card__demographic-label {
-	font-weight: 600;
-	color: var(--tracksies-color-text, #1f2937);
-}
-
 /* Responsive */
 @media (max-width: 768px) {
 	.trustie-reviews-page__summary {

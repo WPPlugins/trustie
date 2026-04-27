@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.17
+ * Version: 1.1.18
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -24,47 +24,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// If Trustie Pro is active, Free should not load.
-// Pro includes all Free functionality — running both causes conflicts.
-$trustie_free_blocked = false;
-if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-	$trustie_free_blocked = true;
-} else {
-	$trustie_active_plugins = get_option( 'active_plugins', array() );
-	foreach ( $trustie_active_plugins as $trustie_p ) {
-		if ( false !== strpos( $trustie_p, 'trustie-pro/' ) ) {
-			$trustie_free_blocked = true;
-			break;
-		}
-	}
-	unset( $trustie_active_plugins, $trustie_p );
-}
-
-if ( $trustie_free_blocked ) {
-	// Self-deactivate Free and show a notice so both don't linger as "active".
-	add_action( 'admin_init', function () {
-		deactivate_plugins( plugin_basename( __FILE__ ) );
-		if ( ! get_transient( 'trustie_free_blocked_by_pro' ) ) {
-			set_transient( 'trustie_free_blocked_by_pro', true, 30 );
-		}
-	} );
-	add_action( 'admin_notices', function () {
-		if ( get_transient( 'trustie_free_blocked_by_pro' ) ) {
-			delete_transient( 'trustie_free_blocked_by_pro' );
-			echo '<div class="notice notice-warning is-dismissible"><p>';
-			echo '<strong>' . esc_html__( 'Trustie Free was deactivated.', 'trustie' ) . '</strong> ';
-			echo esc_html__( 'Trustie Pro is already active and includes all Free features. Your settings have been preserved.', 'trustie' );
-			echo '</p></div>';
-		}
-	} );
-	return;
-}
-
 /**
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.17' );
+	define( 'TRUSTIE_VERSION', '1.1.18' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -142,8 +106,7 @@ function trustie_init() {
 
 	// Debug class is now loaded from shared/ folder (synced from Tracksies HQ).
 	// Log plugin initialization if debug function is available.
-	// Only log if Pro is NOT active (to avoid duplicate messages).
-	if ( function_exists( 'trustie_log' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
+	if ( function_exists( 'trustie_log' ) ) {
 		trustie_log( 'Trustie Free initialized', 'info', array(
 			'version'     => TRUSTIE_VERSION,
 			'woocommerce' => class_exists( 'WooCommerce' ) ? WC()->version : 'not installed',
@@ -237,13 +200,6 @@ function trustie_has_parent_settings() {
 /**
  * Check if this is Trustie Pro.
  *
- * @return bool True if Pro version.
- */
-function trustie_is_pro() {
-	return defined( 'TRUSTIE_PRO_VERSION' ) || class_exists( 'Trustie_Pro' );
-}
-
-/**
  * Declare HPOS compatibility.
  */
 add_action( 'before_woocommerce_init', function() {
@@ -396,11 +352,16 @@ function trustie_auto_approve( $approved, $commentdata ) {
 		return $approved;
 	}
 
-	// Get threshold setting.
+	// If the Moderation feature is OFF, every review auto-approves and skips
+	// the pending queue.
+	if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( 'trustie_free.moderation' ) ) {
+		return 1;
+	}
+
+	// Moderation ON: auto-approve ratings >= threshold, hold the rest.
 	$settings  = trustie_get_settings();
 	$threshold = isset( $settings['auto_approve_threshold'] ) ? absint( $settings['auto_approve_threshold'] ) : 4;
 
-	// Auto-approve if rating meets threshold, otherwise hold for moderation.
 	if ( $rating >= $threshold ) {
 		return 1; // Approved.
 	}

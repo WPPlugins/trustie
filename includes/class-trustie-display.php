@@ -72,10 +72,6 @@ class Trustie_Display {
 	private function is_feature_enabled( $feature ) {
 		// Check via shared feature system if available.
 		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			// Use correct namespace based on which plugin is active.
-			if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-				return tracksies_feature_enabled( 'trustie.' . $feature );
-			}
 			return tracksies_feature_enabled( 'trustie_free.' . $feature );
 		}
 
@@ -201,8 +197,7 @@ class Trustie_Display {
 		$columns      = ! empty( $layout_settings['reviews_page_columns'] ) ? absint( $layout_settings['reviews_page_columns'] ) : 2;
 		$show_sources = ! empty( $layout_settings['reviews_show_sources'] );
 
-		// Use do_shortcode so the active reviews page class handles rendering
-		// (Pro's Trustie_Pro_Reviews_Page when Pro is active, Free's otherwise).
+		// Render the reviews page via shortcode.
 		$shortcode = sprintf(
 			'[trustie_reviews_page columns="%d" show_tabs="%s"]',
 			$columns,
@@ -220,8 +215,8 @@ class Trustie_Display {
 		// Remove the review count link next to rating on single product.
 		remove_action( 'woocommerce_single_product_summary', 'woocommerce_template_single_rating', 10 );
 
-		// Don't add our rating if Woo's Tracksies_Reviews or Pro handles it (prevents duplicates).
-		if ( class_exists( 'Tracksies_Reviews', false ) || class_exists( 'Trustie_Pro_Product_Reviews', false ) ) {
+		// Don't add our rating if HQ's Tracksies_Reviews handles it (prevents duplicates).
+		if ( class_exists( 'Tracksies_Reviews', false ) ) {
 			return;
 		}
 
@@ -309,8 +304,8 @@ class Trustie_Display {
 	 * @return array Modified tabs.
 	 */
 	public function replace_reviews_tab( $tabs ) {
-		// Don't add our tab if Woo's Tracksies_Reviews or Pro handles it (prevents duplicate tabs).
-		if ( class_exists( 'Tracksies_Reviews', false ) || class_exists( 'Trustie_Pro_Product_Reviews', false ) ) {
+		// Don't add our tab if HQ's Tracksies_Reviews handles it (prevents duplicate tabs).
+		if ( class_exists( 'Tracksies_Reviews', false ) ) {
 			return $tabs;
 		}
 
@@ -352,11 +347,30 @@ class Trustie_Display {
 			'number' => 10,
 		) );
 
+		// Apply Card Layout / Card Columns settings.
+		$layout_settings = get_option( 'trustie_layout_settings', array() );
+		$layout          = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
+			? $layout_settings['testimonials_page_layout']
+			: 'grid';
+		$cols_desktop    = max( 1, min( 4, absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ) );
+		$cols_tablet     = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );
+		$cols_mobile     = max( 1, min( 2, absint( $layout_settings['testimonials_page_columns_mobile'] ?? 1 ) ) );
+		$grid_classes    = 'trustie-reviews-list trustie-all-reviews tracksies-reviews-grid trustie-columns-' . $cols_desktop;
+		if ( 'masonry' === $layout ) {
+			$grid_classes .= ' trustie-layout-masonry';
+		}
+		$grid_style = sprintf(
+			'--trustie-cols-desktop: %d; --trustie-cols-tablet: %d; --trustie-cols-mobile: %d;',
+			$cols_desktop,
+			$cols_tablet,
+			$cols_mobile
+		);
+
 		?>
 		<div class="trustie-reviews-section" id="reviews">
 			<?php $this->render_review_summary( $product ); ?>
 
-			<div class="trustie-reviews-list trustie-all-reviews trustie-columns-1">
+			<div class="<?php echo esc_attr( $grid_classes ); ?>" style="<?php echo esc_attr( $grid_style ); ?>">
 				<?php if ( ! empty( $reviews ) ) : ?>
 					<?php foreach ( $reviews as $review ) : ?>
 						<?php
@@ -1020,6 +1034,16 @@ class Trustie_Display {
 	public function shortcode_reviews( $atts ) {
 		$this->enqueue_styles();
 
+		// Card Layout / Card Columns settings (Trustie > Settings > Display Settings).
+		// Per-shortcode attributes still override.
+		$layout_settings  = get_option( 'trustie_layout_settings', array() );
+		$default_layout   = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
+			? $layout_settings['testimonials_page_layout']
+			: 'grid';
+		$default_columns  = max( 1, min( 4, absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ) );
+		$cols_tablet      = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );
+		$cols_mobile      = max( 1, min( 2, absint( $layout_settings['testimonials_page_columns_mobile'] ?? 1 ) ) );
+
 		$atts = shortcode_atts( array(
 			'product_id'    => '',
 			'limit'         => 10,
@@ -1028,6 +1052,8 @@ class Trustie_Display {
 			'show_form'     => 'true',
 			'show_summary'  => 'true',
 			'verified_only' => 'false',
+			'layout'        => $default_layout,
+			'columns'       => $default_columns,
 			'class'         => '',
 		), $atts, 'trustie_reviews' );
 
@@ -1043,6 +1069,17 @@ class Trustie_Display {
 			'verified_only' => filter_var( $atts['verified_only'], FILTER_VALIDATE_BOOLEAN ),
 		) );
 
+		$grid_classes = 'trustie-reviews-list tracksies-reviews-grid trustie-columns-' . absint( $atts['columns'] );
+		if ( 'masonry' === $atts['layout'] ) {
+			$grid_classes .= ' trustie-layout-masonry';
+		}
+		$grid_style = sprintf(
+			'--trustie-cols-desktop: %d; --trustie-cols-tablet: %d; --trustie-cols-mobile: %d;',
+			absint( $atts['columns'] ),
+			$cols_tablet,
+			$cols_mobile
+		);
+
 		ob_start();
 		?>
 		<div class="trustie-reviews-section <?php echo esc_attr( $atts['class'] ); ?>" id="reviews">
@@ -1050,7 +1087,7 @@ class Trustie_Display {
 				<?php $this->render_review_summary( $product ); ?>
 			<?php endif; ?>
 
-			<div class="trustie-reviews-list">
+			<div class="<?php echo esc_attr( $grid_classes ); ?>" style="<?php echo esc_attr( $grid_style ); ?>">
 				<?php if ( ! empty( $reviews ) ) : ?>
 					<?php foreach ( $reviews as $review ) : ?>
 						<?php $this->render_single_review( $review ); ?>
@@ -1124,7 +1161,7 @@ class Trustie_Display {
 			<?php foreach ( $reviews as $review ) : ?>
 				<?php
 				// Get product info if needed.
-				$product      = $show_product ? wc_get_product( $review->comment_post_ID ) : null;
+				$product      = ( $show_product && function_exists( 'wc_get_product' ) ) ? wc_get_product( $review->comment_post_ID ) : null;
 				$product_name = $product ? $product->get_name() : '';
 				$product_url  = $product ? get_permalink( $product->get_id() ) : '';
 
@@ -1142,10 +1179,9 @@ class Trustie_Display {
 					'product_name' => esc_html( $product_name ),
 					'product_url'  => esc_url( $product_url ),
 				), array(
-					'show_product'       => (bool) $show_product,
-					'show_source'        => false,
-					'show_helpful'       => false,
-					'show_custom_fields' => false,
+					'show_product' => (bool) $show_product,
+					'show_source'  => false,
+					'show_helpful' => false,
 				) ) );
 				?>
 			<?php endforeach; ?>
@@ -1266,7 +1302,7 @@ class Trustie_Display {
 					<?php
 					$show_product = filter_var( $atts['show_product'], FILTER_VALIDATE_BOOLEAN );
 					foreach ( $reviews as $review ) :
-						$product      = $show_product ? wc_get_product( $review->comment_post_ID ) : null;
+						$product      = ( $show_product && function_exists( 'wc_get_product' ) ) ? wc_get_product( $review->comment_post_ID ) : null;
 						$product_name = $product ? $product->get_name() : '';
 						$product_url  = $product ? get_permalink( $product->get_id() ) : '';
 
@@ -1283,10 +1319,9 @@ class Trustie_Display {
 							'product_name' => esc_html( $product_name ),
 							'product_url'  => esc_url( $product_url ),
 						), array(
-							'show_product'       => (bool) $show_product,
-							'show_source'        => false,
-							'show_helpful'       => false,
-							'show_custom_fields' => false,
+							'show_product' => (bool) $show_product,
+							'show_source'  => false,
+							'show_helpful' => false,
 						) ) );
 					endforeach;
 					?>
@@ -1596,7 +1631,7 @@ class Trustie_Display {
 		$rating   = get_comment_meta( $review->comment_ID, 'rating', true );
 		$verified = get_comment_meta( $review->comment_ID, 'verified', true );
 		$date     = get_comment_date( get_option( 'date_format' ), $review );
-		$product  = $show_product ? wc_get_product( $review->comment_post_ID ) : null;
+		$product  = ( $show_product && function_exists( 'wc_get_product' ) ) ? wc_get_product( $review->comment_post_ID ) : null;
 
 		?>
 		<div class="trustie-review">

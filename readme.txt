@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.17
+Stable tag: 1.1.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -239,11 +239,13 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 
 == Changelog ==
 
+= 1.1.18 =
+* New: Choose the number of review and testimonial card columns at three screen sizes — desktop, tablet, and phone. Configure under Trustie → Settings → Display Settings.
+* Update: Minor style amendments.
+
 = 1.1.17 =
-* Update: Readme refreshed — clearer positioning, friendlier voice, and better search visibility on the WordPress.org plugin directory
 * New: Masonry layout now renders properly for product review grids — use `layout="masonry"` on `[trustie_reviews]` or `[trustie_all_reviews]`
 * Fix: Owner responses on reviews now show "Our reply" instead of the site name, so replies read as a single voice across product listings
-* Update: Google Reviews documentation clarifies that the 5-review cap is a Places API limit, not a universal Google constraint
 * Update: Minor style amendments for review and testimonial cards
 
 = 1.1.16 =

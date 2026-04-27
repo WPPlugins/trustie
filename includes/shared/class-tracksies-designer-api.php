@@ -123,7 +123,7 @@ class Tracksies_Designer_API {
 		);
 
 		// Emails tab - show when any email-sending plugin is active.
-		$has_emails = defined( 'TRACKSIES_HQ_VERSION' ) || defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRUSTIE_VERSION' ) || defined( 'TRACKSIES_PIPESIE_VERSION' );
+		$has_emails = defined( 'TRACKSIES_HQ_VERSION' ) || defined( 'TRUSTIE_VERSION' ) || defined( 'TRACKSIES_PIPESIE_VERSION' );
 		if ( $has_emails ) {
 			$tabs['emails'] = array(
 				'id'       => 'emails',
@@ -315,10 +315,6 @@ class Tracksies_Designer_API {
 		// Woo has the most complete Designer templates.
 		if ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
 			return TRACKSIES_HQ_PLUGIN_DIR . 'admin/views/';
-		}
-		// Fall back to Trustie Pro.
-		if ( defined( 'TRUSTIE_PRO_PLUGIN_DIR' ) ) {
-			return TRUSTIE_PRO_PLUGIN_DIR . 'admin/views/';
 		}
 		// Fall back to Pipeline.
 		if ( defined( 'TRACKSIES_PIPELINE_PLUGIN_DIR' ) ) {

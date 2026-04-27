@@ -247,10 +247,6 @@ class Tracksies_Brand_Hub {
 			'columns_mobile'  => 1,     // Mobile columns (1-2)
 		),
 
-		// Reviewer Demographics - custom fields shown on ALL review forms.
-		// Each entry: array( 'label' => 'Skin Type', 'options' => array( 'Oily', 'Dry', 'Combination' ) )
-		'demographics' => array(),
-
 		// Icons - FontAwesome configuration.
 		'icons' => array(
 			'star_full'    => 'fa-solid fa-star',
@@ -2120,28 +2116,6 @@ class Tracksies_Brand_Hub {
 			}
 		}
 
-		// Sanitize demographics.
-		if ( isset( $settings['demographics'] ) && is_array( $settings['demographics'] ) ) {
-			$clean = array();
-			foreach ( $settings['demographics'] as $demo ) {
-				if ( ! is_array( $demo ) || empty( $demo['label'] ) ) {
-					continue;
-				}
-				$label   = sanitize_text_field( $demo['label'] );
-				$options = array();
-				if ( ! empty( $demo['options'] ) && is_array( $demo['options'] ) ) {
-					$options = array_values( array_filter( array_map( 'sanitize_text_field', $demo['options'] ) ) );
-				}
-				if ( $label && ! empty( $options ) ) {
-					$clean[] = array(
-						'label'   => $label,
-						'options' => $options,
-					);
-				}
-			}
-			$settings['demographics'] = $clean;
-		}
-
 		// Sanitize simple fields.
 		if ( isset( $settings['logo_position'] ) ) {
 			$valid = array( 'left', 'center', 'right' );
@@ -2349,8 +2323,8 @@ class Tracksies_Brand_Hub {
 		$css .= '  --tracksies-color-info: ' . $s['colours']['info'] . ';' . "\n";
 
 		// Button colours - backgrounds use primary/secondary brand colours.
-		// Button text colours are Pro/Woo only - Free always uses white to ensure clean upgrade/downgrade.
-		$has_advanced_buttons = defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRACKSIES_PLUGIN_FILE' );
+		// Custom button text colours require HQ; Free always uses white.
+		$has_advanced_buttons = defined( 'TRACKSIES_PLUGIN_FILE' );
 		$css .= '  --tracksies-button-primary-bg: ' . $s['colours']['primary'] . ';' . "\n";
 		$css .= '  --tracksies-button-primary-text: ' . ( $has_advanced_buttons ? ( $s['colours']['button_primary_text'] ?? '#ffffff' ) : '#ffffff' ) . ';' . "\n";
 		$css .= '  --tracksies-button-secondary-bg: ' . ( $has_advanced_buttons ? $s['colours']['secondary'] : $s['colours']['primary'] ) . ';' . "\n";
@@ -2717,9 +2691,7 @@ class Tracksies_Brand_Hub {
 		}
 
 		// Use bundled FontAwesome from whichever plugin is active.
-		if ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
-			$url = TRUSTIE_PRO_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
-		} elseif ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
+		if ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
 			$url = TRUSTIE_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
 		} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_URL' ) ) {
 			$url = TRACKSIES_HQ_PLUGIN_URL . 'assets/css/fontawesome/all.min.css';
@@ -3216,10 +3188,7 @@ class Tracksies_Brand_Hub {
 			// Font Awesome - inline local bundled CSS for WP.org compliance (no <link> tags in standalone docs).
 			$fa_path    = '';
 			$fa_url_base = '';
-			if ( defined( 'TRUSTIE_PRO_PLUGIN_DIR' ) ) {
-				$fa_path     = TRUSTIE_PRO_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
-				$fa_url_base = TRUSTIE_PRO_PLUGIN_URL . 'assets/css/webfonts/';
-			} elseif ( defined( 'TRUSTIE_PLUGIN_DIR' ) ) {
+			if ( defined( 'TRUSTIE_PLUGIN_DIR' ) ) {
 				$fa_path     = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
 				$fa_url_base = TRUSTIE_PLUGIN_URL . 'assets/css/webfonts/';
 			} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {

@@ -2,9 +2,7 @@
 /**
  * Review Request Emails for Trustie.
  *
- * Sends review request emails after order completed.
- * Free: Single email X days after order.
- * Pro: Multi-email sequences with stop-on-review.
+ * Sends a single review request email X days after order processing.
  *
  * @package Trustie
  * @since 1.0.0
@@ -68,14 +66,17 @@ class Trustie_Requests {
 		add_action( 'init', array( $this, 'schedule_cron' ) );
 		add_action( 'trustie_send_requests', array( $this, 'process_review_requests' ) );
 
-		// Track order for review request scheduling.
-		// Free: triggers on payment/processing (days after purchase).
-		// Pro: triggers on completion/shipped (days after shipping).
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			add_action( 'woocommerce_order_status_completed', array( $this, 'on_order_completed' ), 10, 2 );
-		} else {
-			add_action( 'woocommerce_order_status_processing', array( $this, 'on_order_completed' ), 10, 2 );
-		}
+		// Track order for review request scheduling. Listening on the generic
+		// woocommerce_order_status_changed hook with a whitelist of statuses
+		// that mean "customer has, or is about to have, the goods" — covers
+		// stock WooCommerce statuses (processing, completed) plus Tracksies
+		// HQ's custom ones (packed, partially-shipped, shipped, ready-pickup)
+		// without needing an add_action per status. Future custom statuses
+		// only need to be added to the whitelist below.
+		// The handler is idempotent (checks _trustie_review_request_scheduled
+		// and _trustie_review_request_due meta before doing anything), so
+		// orders moving through multiple whitelisted statuses schedule once.
+		add_action( 'woocommerce_order_status_changed', array( $this, 'on_order_status_changed' ), 10, 4 );
 
 		// Add email actions for WooCommerce.
 		add_filter( 'woocommerce_email_classes', array( $this, 'add_email_class' ) );
@@ -99,22 +100,12 @@ class Trustie_Requests {
 	}
 
 	/**
-	 * Check if sequences are enabled (Pro feature).
+	 * Check if sequences are enabled.
 	 *
-	 * @return bool True if sequences enabled.
+	 * @return bool Always false in Free — multi-email sequences are not a Free feature.
 	 */
 	private function sequences_enabled() {
-		// Check for Pro and feature flag.
-		if ( ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			return false;
-		}
-
-		// Check feature flag if function exists.
-		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			return tracksies_feature_enabled( 'trustie.sequences' );
-		}
-
-		return true; // Pro active, assume enabled.
+		return false;
 	}
 
 	/**
@@ -299,6 +290,54 @@ class Trustie_Requests {
 	 * @param int      $order_id Order ID.
 	 * @param WC_Order $order    Order object.
 	 */
+	/**
+	 * Whitelist-checked dispatcher for woocommerce_order_status_changed.
+	 *
+	 * @param int      $order_id Order ID.
+	 * @param string   $from     Old status (without wc- prefix).
+	 * @param string   $to       New status (without wc- prefix).
+	 * @param WC_Order $order    Order object.
+	 */
+	public function on_order_status_changed( $order_id, $from, $to, $order = null ) {
+		$fulfillment_statuses = apply_filters(
+			'trustie_review_request_trigger_statuses',
+			array(
+				'processing',          // WC core: paid, awaiting fulfillment
+				'packed',              // HQ: packed, awaiting shipment
+				'shipped',             // HQ: fully shipped
+				'ready-pickup',        // HQ: ready for in-store pickup
+				'completed',           // WC core: terminal
+				// Note: 'partially-shipped' deliberately excluded. Free sends a
+				// single review request at the end of fulfilment. Splitting
+				// requests across partial shipments is a Pro behaviour (Pro has
+				// the additional email templates to support it).
+			)
+		);
+
+		// Always log the status change so we can see in the debug log whether
+		// the hook fires when HQ packs an order, and whether the new status
+		// matched the trigger whitelist. Useful for diagnosing missed handoffs.
+		if ( class_exists( 'Tracksies_Debug' ) ) {
+			Tracksies_Debug::info(
+				'trustie',
+				sprintf(
+					'Order #%d status changed %s → %s; %s',
+					(int) $order_id,
+					$from,
+					$to,
+					in_array( $to, $fulfillment_statuses, true ) ? 'in trigger list, dispatching to on_order_completed' : 'not in trigger list, ignoring'
+				),
+				array( 'order_id' => $order_id, 'from' => $from, 'to' => $to )
+			);
+		}
+
+		if ( ! in_array( $to, $fulfillment_statuses, true ) ) {
+			return;
+		}
+
+		$this->on_order_completed( $order_id, $order );
+	}
+
 	public function on_order_completed( $order_id, $order = null ) {
 		if ( ! $order ) {
 			$order = wc_get_order( $order_id );
@@ -728,8 +767,13 @@ class Trustie_Requests {
 
 		Tracksies_Debug::debug( 'trustie', 'Review request cron started' );
 
-		// When HQ is active, orders may be in 'shipped' status (not just 'completed').
-		$statuses = defined( 'TRACKSIES_HQ_VERSION' ) ? array( 'shipped', 'completed' ) : 'completed';
+		// Match the same fulfilment-or-later statuses that the queue UI uses
+		// — covers both the standard WC flow (processing / completed) and
+		// HQ's custom statuses (packed / shipped / ready-pickup).
+		$statuses = apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
+		);
 
 		$orders = wc_get_orders( array(
 			'limit'        => 50,
@@ -852,31 +896,7 @@ class Trustie_Requests {
 		$products = array();
 		$email    = $order->get_billing_email();
 
-		// Pro: Build map of fully unavailable items so we don't ask for reviews on products never received.
-		$unavailable_item_ids = array();
-		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-			$unavailable_items = $order->get_meta( '_tracksies_unavailable_items' );
-			if ( is_array( $unavailable_items ) ) {
-				$unavailable_qty = array();
-				foreach ( $unavailable_items as $ua ) {
-					$ua_item_id = $ua['item_id'] ?? 0;
-					if ( $ua_item_id ) {
-						$unavailable_qty[ $ua_item_id ] = ( $unavailable_qty[ $ua_item_id ] ?? 0 ) + ( $ua['qty'] ?? 0 );
-					}
-				}
-				foreach ( $order->get_items() as $item ) {
-					$item_id = $item->get_id();
-					if ( isset( $unavailable_qty[ $item_id ] ) && $unavailable_qty[ $item_id ] >= $item->get_quantity() ) {
-						$unavailable_item_ids[ $item_id ] = true;
-					}
-				}
-			}
-		}
-
 		foreach ( $order->get_items() as $item ) {
-			if ( isset( $unavailable_item_ids[ $item->get_id() ] ) ) {
-				continue;
-			}
 			$product = $item->get_product();
 			if ( $product && $product->is_visible() ) {
 				$products[] = array(
@@ -1339,53 +1359,61 @@ class Trustie_Requests {
 		$hpos = class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
 			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 
+		// Build the status IN-list once, sourced from the same filter the queue
+		// UI uses. Statuses are stored with the 'wc-' prefix in the DB.
+		$queue_statuses = apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
+		);
+		$status_in_list = "'" . implode( "','", array_map( 'esc_sql', array_map( static function ( $s ) { return 'wc-' . $s; }, $queue_statuses ) ) ) . "'";
+
 		if ( $hpos ) {
 			$orders_table = $wpdb->prefix . 'wc_orders';
 			$meta_table   = $wpdb->prefix . 'wc_orders_meta';
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix and status list is built from a hardcoded whitelist via esc_sql.
 			$pending = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$orders_table} o
 				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent' AND m.meta_value = '0'
-				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'"
+				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})"
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix and status list is built from a hardcoded whitelist via esc_sql.
 			$sent = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$orders_table} o
 				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent' AND m.meta_value = '1'
-				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'
+				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})
 				AND NOT EXISTS (SELECT 1 FROM {$meta_table} m2 WHERE m2.order_id = o.id AND m2.meta_key = '_trustie_review_request_cancelled')"
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix and status list is built from a hardcoded whitelist via esc_sql.
 			$cancelled = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$orders_table} o
 				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_cancelled'
-				WHERE o.type = 'shop_order' AND o.status = 'wc-completed'"
+				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})"
 			);
 		} else {
 			// Legacy post meta storage.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Admin-only stats; status list is built from a hardcoded whitelist via esc_sql.
 			$pending = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$wpdb->posts} p
 				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent' AND pm.meta_value = '0'
-				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'"
+				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})"
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Admin-only stats; status list is built from a hardcoded whitelist via esc_sql.
 			$sent = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$wpdb->posts} p
 				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent' AND pm.meta_value = '1'
-				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'
+				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})
 				AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm2 WHERE pm2.post_id = p.ID AND pm2.meta_key = '_trustie_review_request_cancelled')"
 			);
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin-only stats query.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Admin-only stats; status list is built from a hardcoded whitelist via esc_sql.
 			$cancelled = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$wpdb->posts} p
 				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_cancelled'
-				WHERE p.post_type = 'shop_order' AND p.post_status = 'wc-completed'"
+				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})"
 			);
 		}
 
@@ -1409,10 +1437,19 @@ class Trustie_Requests {
 			return array();
 		}
 
+		// Match any order in a fulfilment-or-later status. Was hardcoded to
+		// 'completed' which excluded HQ flows that schedule from packed/shipped/
+		// ready-pickup but never reach completed. Filterable so installs with
+		// custom statuses can extend.
+		$queue_statuses = apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
+		);
+
 		$orders = wc_get_orders( array(
 			'limit'        => $limit,
 			'offset'       => $offset,
-			'status'       => 'completed',
+			'status'       => $queue_statuses,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
 			'meta_key'     => '_trustie_review_request_sent',
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
@@ -1447,10 +1484,18 @@ class Trustie_Requests {
 			return array();
 		}
 
+		// Same fulfilment-or-later statuses the pending-emails query uses; an
+		// email could have been sent against any status that originally
+		// triggered the schedule.
+		$queue_statuses = apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
+		);
+
 		$orders = wc_get_orders( array(
 			'limit'        => $limit,
 			'offset'       => $offset,
-			'status'       => 'completed',
+			'status'       => $queue_statuses,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
 			'meta_key'     => '_trustie_review_request_sent',
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.

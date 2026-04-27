@@ -58,9 +58,6 @@ class Trustie_Widget {
 	 */
 	private function is_feature_enabled( $feature ) {
 		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-				return tracksies_feature_enabled( 'trustie.' . $feature );
-			}
 			return tracksies_feature_enabled( 'trustie_free.' . $feature );
 		}
 
@@ -76,9 +73,6 @@ class Trustie_Widget {
 	 */
 	public function is_enabled() {
 		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-				return tracksies_feature_enabled( 'trustie.floating_widget' );
-			}
 			return tracksies_feature_enabled( 'trustie_free.floating_widget' );
 		}
 
@@ -156,11 +150,6 @@ class Trustie_Widget {
 		// Testimonials.
 		if ( class_exists( 'Trustie_Testimonials' ) && $this->is_feature_enabled( 'testimonials' ) && in_array( 'testimonial', $widget_sources, true ) ) {
 			$this->collect_testimonials( $all_reviews, $source_counts, $total_rating, $total_count );
-		}
-
-		// Site/store reviews.
-		if ( class_exists( 'Trustie_Pro_Reviews' ) && $this->is_feature_enabled( 'site_reviews' ) && in_array( 'site', $widget_sources, true ) ) {
-			$this->collect_site_reviews( $all_reviews, $source_counts, $total_rating, $total_count );
 		}
 
 		// Sort by date (newest first).
@@ -383,50 +372,7 @@ class Trustie_Widget {
 	 * @param int   $total_count   Total review count (modified by reference).
 	 */
 	private function collect_google_reviews( &$all_reviews, &$source_counts, &$total_rating, &$total_count ) {
-		// OAuth / Business Profile API mode: reviews are stored in wp_comments
-		// with comment_type = 'trustie_google'. Pull up to 10 for the widget.
-		// The mode flag is authoritative — if the merchant picked OAuth mode,
-		// we never fall back to the Places API 5-cap (which would silently
-		// override their choice and make the premium feature invisible).
-		$oauth_mode = class_exists( 'Trustie_Pro_Google_Reviews' )
-			&& 'oauth' === ( Trustie_Pro_Google_Reviews::get_instance()->get_settings()['mode'] ?? 'places' );
-
-		if ( $oauth_mode ) {
-
-			$comments = get_comments( array(
-				'type'    => Trustie_Pro_Google_Reviews::COMMENT_TYPE,
-				'status'  => 'approve',
-				'number'  => 10,
-				'orderby' => 'comment_date',
-				'order'   => 'DESC',
-			) );
-
-			$count = 0;
-			foreach ( (array) $comments as $comment ) {
-				$rating = (int) get_comment_meta( $comment->comment_ID, 'trustie_google_rating', true );
-				if ( $rating <= 0 ) {
-					$rating = 5;
-				}
-
-				$all_reviews[] = array(
-					'type'    => 'google',
-					'id'      => $comment->comment_ID,
-					'rating'  => $rating,
-					'content' => $comment->comment_content,
-					'author'  => $comment->comment_author,
-					'avatar'  => $comment->comment_author_url,
-					'date'    => strtotime( $comment->comment_date_gmt ) ?: time(),
-				);
-
-				$total_rating += $rating;
-				$total_count++;
-				$count++;
-			}
-			$source_counts['google'] = $count;
-			return;
-		}
-
-		// Places API (Quick setup) mode: up to 5 reviews from the transient cache.
+		// Places API: up to 5 reviews from the transient cache.
 		$google_handler = Trustie_Google::get_instance();
 		$google_data    = $google_handler->get_reviews();
 
@@ -502,34 +448,6 @@ class Trustie_Widget {
 	 * @param int   $total_rating  Total rating sum (modified by reference).
 	 * @param int   $total_count   Total review count (modified by reference).
 	 */
-	private function collect_site_reviews( &$all_reviews, &$source_counts, &$total_rating, &$total_count ) {
-		$reviews_handler = Trustie_Pro_Reviews::get_instance();
-		$site_reviews    = $reviews_handler->get_site_reviews( array( 'limit' => 10 ) );
-
-		if ( empty( $site_reviews ) ) {
-			return;
-		}
-
-		foreach ( $site_reviews as $review ) {
-			$rating = (int) ( $review->rating ?? 5 );
-
-			$all_reviews[] = array(
-				'type'    => 'site',
-				'rating'  => $rating,
-				'title'   => $review->title ?? '',
-				'content' => $review->content ?? '',
-				'author'  => $review->author_name ?? '',
-				'date'    => ! empty( $review->created_at ) ? strtotime( $review->created_at ) : time(),
-			);
-
-			if ( $rating ) {
-				$total_rating += $rating;
-				$total_count++;
-			}
-		}
-		$source_counts['site'] = count( $site_reviews );
-	}
-
 	/**
 	 * Balance reviews round-robin from each source.
 	 *
@@ -595,63 +513,16 @@ class Trustie_Widget {
 			}
 		}
 
-		// Site reviews.
-		if ( class_exists( 'Trustie_Pro_Reviews' ) && in_array( 'site', $widget_sources, true ) ) {
-			$table = $wpdb->prefix . 'tracksies_reviews';
-			$row = $wpdb->get_row(
-				"SELECT COUNT(*) AS cnt, COALESCE(SUM(rating), 0) AS rating_sum
-				FROM {$table} WHERE review_type = 'site' AND status = 'approved'"
-			);
-			if ( $row ) {
-				$cnt = (int) $row->cnt;
-				$total      += $cnt;
-				$rating_sum += (float) $row->rating_sum;
-				$per_source['site'] = $cnt;
-			}
-		}
-
-		// Google reviews.
+		// Google reviews — Places API aggregate totals.
 		if ( class_exists( 'Trustie_Google' ) && $this->is_feature_enabled( 'google_reviews' ) && in_array( 'google', $widget_sources, true ) ) {
-
-			// OAuth mode is authoritative — mode flag wins over falling back
-			// to Places silently. Empty wp_comments is a better signal ("no
-			// synced reviews") than Places API returning 5 in contradiction
-			// to what the merchant picked.
-			$oauth_mode = class_exists( 'Trustie_Pro_Google_Reviews' )
-				&& 'oauth' === ( Trustie_Pro_Google_Reviews::get_instance()->get_settings()['mode'] ?? 'places' );
-
-			if ( $oauth_mode ) {
-
-				$row = $wpdb->get_row(
-					$wpdb->prepare(
-						"SELECT COUNT(*) AS cnt, COALESCE(AVG(cm.meta_value), 0) AS avg_rating
-						FROM {$wpdb->comments} c
-						INNER JOIN {$wpdb->commentmeta} cm
-							ON c.comment_ID = cm.comment_id AND cm.meta_key = %s
-						WHERE c.comment_type = %s AND c.comment_approved = '1'",
-						'trustie_google_rating',
-						Trustie_Pro_Google_Reviews::COMMENT_TYPE
-					)
-				);
-				if ( $row && (int) $row->cnt > 0 ) {
-					$cnt                  = (int) $row->cnt;
-					$avg                  = (float) $row->avg_rating;
-					$total               += $cnt;
-					$rating_sum          += $avg * $cnt;
-					$per_source['google'] = $cnt;
-				}
-			} else {
-				// Places API (Quick setup) mode: aggregate totals come from the
-				// API response even though we only display 5 individual reviews.
-				$google_data = Trustie_Google::get_instance()->get_reviews();
-				if ( ! is_wp_error( $google_data ) && is_array( $google_data ) ) {
-					$google_total = (int) ( $google_data['total_reviews'] ?? 0 );
-					$google_avg   = (float) ( $google_data['average_rating'] ?? 0 );
-					if ( $google_total > 0 ) {
-						$total               += $google_total;
-						$rating_sum          += $google_avg * $google_total;
-						$per_source['google'] = $google_total;
-					}
+			$google_data = Trustie_Google::get_instance()->get_reviews();
+			if ( ! is_wp_error( $google_data ) && is_array( $google_data ) ) {
+				$google_total = (int) ( $google_data['total_reviews'] ?? 0 );
+				$google_avg   = (float) ( $google_data['average_rating'] ?? 0 );
+				if ( $google_total > 0 ) {
+					$total               += $google_total;
+					$rating_sum          += $google_avg * $google_total;
+					$per_source['google'] = $google_total;
 				}
 			}
 		}

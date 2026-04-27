@@ -82,12 +82,7 @@ class Trustie_Testimonials {
 	 * @return bool True if feature is enabled.
 	 */
 	private function is_feature_enabled() {
-		// If shared Tracksies Features is available (Woo/Pro active), check there.
 		if ( function_exists( 'tracksies_feature_enabled' ) ) {
-			// Try Free key first, fall back to Pro key for compatibility.
-			if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
-				return tracksies_feature_enabled( 'trustie.testimonials' );
-			}
 			return tracksies_feature_enabled( 'trustie_free.testimonials' );
 		}
 
@@ -125,10 +120,10 @@ class Trustie_Testimonials {
 			'all_items'             => __( 'All Testimonials', 'trustie' ),
 		);
 
-		// Hide the CPT from the admin menu entirely — testimonials are managed
-		// via the Testimonials tab on the Trustie admin page (page=tracksies-trustie).
-		// show_ui stays true so direct URLs (edit.php?post_type=..., post.php?post=...)
-		// still work for editing individual testimonials from the tab's action links.
+		// Hide the CPT from the admin menu — testimonials are managed via the
+		// Settings | List | Moderation sub-tabs at Trustie → Settings → Testimonials.
+		// show_ui stays true so the editor and edit-list URLs still work for
+		// the per-row Edit links from the sub-tabs.
 		$show_menu = false;
 
 		$args = array(
@@ -199,8 +194,10 @@ class Trustie_Testimonials {
 			TRUSTIE_VERSION
 		);
 
-		// Add inline CSS with Brand Hub variables.
-		wp_add_inline_style( 'trustie-testimonials', $this->get_custom_css() );
+		// Brand Hub already outputs all required CSS variables on every frontend
+		// page (see Tracksies_Brand_Hub::enqueue_frontend_css_variables). The
+		// previous local get_custom_css() read from the wrong settings keys and
+		// silently overrode the correct primary/star colours with #0073aa.
 
 		wp_enqueue_script(
 			'trustie-testimonials',
@@ -470,17 +467,23 @@ class Trustie_Testimonials {
 			$post_type = $settings['external_cpt'];
 		}
 
-		// Determine post status - auto-approve if rating meets threshold.
-		$post_status = 'pending';
-		$threshold = isset( $trustie_settings['auto_approve_threshold'] ) ? absint( $trustie_settings['auto_approve_threshold'] ) : 4;
+		// Determine post status. If the Moderation feature is OFF, every
+		// submission auto-publishes (no Pending queue). When ON (the default),
+		// the auto-approve threshold decides: ratings >= threshold publish,
+		// lower ones go to Pending for manual review.
+		$moderation_on = ! function_exists( 'tracksies_feature_enabled' ) || tracksies_feature_enabled( 'trustie_free.moderation' );
 
-		// If rating is provided and meets threshold, auto-approve.
-		// If no rating field in form (or rating is 0), check if we should auto-approve anyway.
-		if ( $rating >= $threshold ) {
+		if ( ! $moderation_on ) {
 			$post_status = 'publish';
-		} elseif ( $rating === 0 && ! empty( $settings['auto_approve_no_rating'] ) ) {
-			// No rating submitted but auto-approve-no-rating is enabled.
-			$post_status = 'publish';
+		} else {
+			$post_status = 'pending';
+			$threshold   = isset( $trustie_settings['auto_approve_threshold'] ) ? absint( $trustie_settings['auto_approve_threshold'] ) : 4;
+			if ( $rating >= $threshold ) {
+				$post_status = 'publish';
+			} elseif ( $rating === 0 && ! empty( $settings['auto_approve_no_rating'] ) ) {
+				// No rating submitted but auto-approve-no-rating is enabled.
+				$post_status = 'publish';
+			}
 		}
 
 		// Create testimonial post.
@@ -1031,15 +1034,16 @@ class Trustie_Testimonials {
 	public function render_admin_columns( $column, $post_id ) {
 		switch ( $column ) {
 			case 'trustie_rating':
-				$rating = get_post_meta( $post_id, '_trustie_rating', true );
+				$rating = absint( get_post_meta( $post_id, '_trustie_rating', true ) );
 				if ( $rating ) {
+					// Use Unicode glyphs (★ filled, ☆ empty) so the column renders on
+					// the stock WP post-list page without depending on Font Awesome,
+					// which isn't enqueued there.
 					$settings = trustie_get_settings();
 					echo '<span style="color: ' . esc_attr( $settings['star_color'] ) . ';">';
-					for ( $i = 0; $i < absint( $rating ); $i++ ) {
-						echo '<i class="fa-solid fa-star"></i>';
-					}
+					echo esc_html( str_repeat( '★', $rating ) );
 					echo '</span>';
-					echo wp_kses_post( str_repeat( '&#9734;', 5 - absint( $rating ) ) );
+					echo esc_html( str_repeat( '☆', 5 - $rating ) );
 				} else {
 					echo '&mdash;';
 				}

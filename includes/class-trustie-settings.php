@@ -92,9 +92,8 @@ class Trustie_Settings {
 	 */
 	public function add_admin_menu() {
 		// Check if another Tracksies plugin already created the menu.
-		// Check for: Tracksies HQ, Trustie Pro, or Pipesie.
+		// Check for: Tracksies HQ or Pipesie.
 		$tracksies_menu_exists = defined( 'TRACKSIES_PLUGIN_FILE' )
-			|| defined( 'TRUSTIE_PRO_VERSION' )
 			|| defined( 'TRACKSIES_PIPESIE_VERSION' );
 
 		if ( $tracksies_menu_exists ) {
@@ -1569,6 +1568,7 @@ class Trustie_Settings {
 		$google_enabled       = $this->is_feature_enabled( 'trustie_free.google_reviews' );
 		$widget_enabled       = $this->is_feature_enabled( 'trustie_free.floating_widget' );
 		$reviews_enabled      = class_exists( 'WooCommerce' ) && $this->is_feature_enabled( 'trustie_free.reviews' );
+		$import_enabled       = $this->is_feature_enabled( 'trustie_free.import_tools' );
 		?>
 		<div class="wrap tracksies-settings">
 			<h1>
@@ -1622,6 +1622,18 @@ class Trustie_Settings {
 						<?php esc_html_e( 'Floating Widget', 'trustie' ); ?>
 					</a>
 				<?php endif; ?>
+				<a href="<?php echo esc_url( $base_url . '&tab=moderation' ); ?>"
+				   class="nav-tab <?php echo esc_attr( 'moderation' === $current_tab ? 'nav-tab-active' : '' ); ?>">
+					<i class="fa-solid fa-clipboard-check" aria-hidden="true"></i>
+					<?php esc_html_e( 'Moderation', 'trustie' ); ?>
+				</a>
+				<?php if ( $import_enabled ) : ?>
+					<a href="<?php echo esc_url( $base_url . '&tab=import' ); ?>"
+					   class="nav-tab <?php echo esc_attr( 'import' === $current_tab ? 'nav-tab-active' : '' ); ?>">
+						<i class="fa-solid fa-file-import" aria-hidden="true"></i>
+						<?php esc_html_e( 'Import', 'trustie' ); ?>
+					</a>
+				<?php endif; ?>
 			</nav>
 
 			<div class="trustie-content">
@@ -1659,6 +1671,16 @@ class Trustie_Settings {
 								$this->render_floating_widget_tab();
 							}
 							break;
+						case 'moderation':
+							$this->render_moderation_tab();
+							break;
+						case 'import':
+							if ( ! $import_enabled ) {
+								$this->render_feature_disabled_message( __( 'Import Tools', 'trustie' ) );
+							} else {
+								$this->render_import_tab();
+							}
+							break;
 						default:
 							$this->render_testimonials_tab();
 							break;
@@ -1687,19 +1709,6 @@ class Trustie_Settings {
 					</div>
 					<?php endif; ?>
 
-					<?php if ( ! trustie_is_pro() ) : ?>
-					<div class="trustie-card trustie-card--highlight">
-						<h3><?php esc_html_e( 'Upgrade to Pro', 'trustie' ); ?></h3>
-						<p><?php esc_html_e( 'Get more features with Trustie Pro:', 'trustie' ); ?></p>
-						<ul>
-							<li><?php esc_html_e( 'Photo reviews', 'trustie' ); ?></li>
-							<li><?php esc_html_e( 'Google Reviews import', 'trustie' ); ?></li>
-							<li><?php esc_html_e( 'Helpful voting', 'trustie' ); ?></li>
-							<li><?php esc_html_e( 'And much more...', 'trustie' ); ?></li>
-						</ul>
-						<a href="https://tracksies.com" class="button button-primary" target="_blank"><?php esc_html_e( 'Learn More', 'trustie' ); ?></a>
-					</div>
-					<?php endif; ?>
 				</div>
 			</div>
 		</div>
@@ -1795,7 +1804,7 @@ class Trustie_Settings {
 				</tr>
 				<tr>
 					<th scope="row">
-						<label for="testimonials_page_layout"><?php esc_html_e( 'Testimonials Layout', 'trustie' ); ?></label>
+						<label for="testimonials_page_layout"><?php esc_html_e( 'Card Layout', 'trustie' ); ?></label>
 					</th>
 					<td>
 						<?php $current_layout = $layout_settings['testimonials_page_layout'] ?? 'grid'; ?>
@@ -1805,24 +1814,46 @@ class Trustie_Settings {
 							<option value="masonry" <?php selected( $current_layout, 'masonry' ); ?>><?php esc_html_e( 'Masonry', 'trustie' ); ?></option>
 						</select>
 						<p class="description">
-							<?php esc_html_e( 'Default layout for testimonial shortcodes. Can be overridden per shortcode.', 'trustie' ); ?>
+							<?php esc_html_e( 'Default layout for review and testimonial cards. Can be overridden per shortcode.', 'trustie' ); ?>
 						</p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row">
-						<label for="testimonials_page_columns"><?php esc_html_e( 'Testimonials Columns', 'trustie' ); ?></label>
+						<label><?php esc_html_e( 'Card Columns', 'trustie' ); ?></label>
 					</th>
 					<td>
-						<?php $current_columns = $layout_settings['testimonials_page_columns'] ?? 3; ?>
-						<select name="layout_settings[testimonials_page_columns]" id="testimonials_page_columns">
-							<option value="1" <?php selected( $current_columns, 1 ); ?>>1</option>
-							<option value="2" <?php selected( $current_columns, 2 ); ?>>2</option>
-							<option value="3" <?php selected( $current_columns, 3 ); ?>>3</option>
-							<option value="4" <?php selected( $current_columns, 4 ); ?>>4</option>
-						</select>
+						<?php
+						$cols_desktop = absint( $layout_settings['testimonials_page_columns'] ?? 3 ) ?: 3;
+						$cols_tablet  = absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ?: 2;
+						$cols_mobile  = absint( $layout_settings['testimonials_page_columns_mobile'] ?? 1 ) ?: 1;
+						?>
+						<label for="testimonials_page_columns" style="display:inline-block; margin-right:16px;">
+							<?php esc_html_e( 'Desktop', 'trustie' ); ?>
+							<select name="layout_settings[testimonials_page_columns]" id="testimonials_page_columns">
+								<?php for ( $i = 1; $i <= 4; $i++ ) : ?>
+									<option value="<?php echo (int) $i; ?>" <?php selected( $cols_desktop, $i ); ?>><?php echo (int) $i; ?></option>
+								<?php endfor; ?>
+							</select>
+						</label>
+						<label for="testimonials_page_columns_tablet" style="display:inline-block; margin-right:16px;">
+							<?php esc_html_e( 'Tablet', 'trustie' ); ?>
+							<select name="layout_settings[testimonials_page_columns_tablet]" id="testimonials_page_columns_tablet">
+								<?php for ( $i = 1; $i <= 3; $i++ ) : ?>
+									<option value="<?php echo (int) $i; ?>" <?php selected( $cols_tablet, $i ); ?>><?php echo (int) $i; ?></option>
+								<?php endfor; ?>
+							</select>
+						</label>
+						<label for="testimonials_page_columns_mobile" style="display:inline-block;">
+							<?php esc_html_e( 'Phone', 'trustie' ); ?>
+							<select name="layout_settings[testimonials_page_columns_mobile]" id="testimonials_page_columns_mobile">
+								<?php for ( $i = 1; $i <= 2; $i++ ) : ?>
+									<option value="<?php echo (int) $i; ?>" <?php selected( $cols_mobile, $i ); ?>><?php echo (int) $i; ?></option>
+								<?php endfor; ?>
+							</select>
+						</label>
 						<p class="description">
-							<?php esc_html_e( 'Default number of columns for grid and masonry layouts. Can be overridden per shortcode.', 'trustie' ); ?>
+							<?php esc_html_e( 'Number of columns for review and testimonial cards at each breakpoint. Tablet kicks in below 1024px; phone below 650px. Per-shortcode columns attribute overrides the desktop default.', 'trustie' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -1834,9 +1865,329 @@ class Trustie_Settings {
 	}
 
 	/**
+	 * Render moderation tab — surfaces pending reviews and testimonials with
+	 * direct links into the WP-native moderation UI.
+	 */
+	private function render_moderation_tab() {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live count.
+		$pending_reviews = (int) $wpdb->get_var(
+			"SELECT COUNT(*) FROM {$wpdb->comments}
+			 WHERE comment_type = 'review' AND comment_approved = '0'"
+		);
+		$pending_testimonials = (int) wp_count_posts( 'trustie_testimonial' )->pending;
+
+		$reviews_recent = get_comments( array(
+			'type'    => 'review',
+			'status'  => '0', // pending
+			'number'  => 10,
+			'orderby' => 'comment_date',
+			'order'   => 'DESC',
+		) );
+		$testimonials_recent = get_posts( array(
+			'post_type'      => 'trustie_testimonial',
+			'post_status'    => 'pending',
+			'posts_per_page' => 10,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+		) );
+		?>
+		<div class="trustie-intro-box" style="background: #f0f6fc; border-left: 4px solid #2271b1; padding: 15px 20px; margin-bottom: 25px;">
+			<h3 style="margin: 0 0 8px; color: #1d2327;"><?php esc_html_e( 'Moderation Queue', 'trustie' ); ?></h3>
+			<p style="margin: 0; color: #50575e;">
+				<?php esc_html_e( 'Review and approve pending submissions before they appear publicly. Approve, edit, or trash from WordPress comments / posts UI.', 'trustie' ); ?>
+			</p>
+		</div>
+
+		<div class="trustie-moderation-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+			<div class="trustie-card" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+				<h2 style="margin-top: 0;">
+					<i class="fa-solid fa-star" aria-hidden="true" style="color: #F4AF30;"></i>
+					<?php esc_html_e( 'Product Reviews', 'trustie' ); ?>
+					<?php if ( $pending_reviews > 0 ) : ?>
+						<span class="trustie-badge" style="background:#d63638; color:#fff; padding:2px 8px; border-radius:10px; font-size:12px; vertical-align:middle;"><?php echo (int) $pending_reviews; ?></span>
+					<?php endif; ?>
+				</h2>
+				<p>
+					<?php
+					if ( $pending_reviews > 0 ) {
+						printf(
+							/* translators: %d: pending count */
+							esc_html( _n( '%d review awaiting approval.', '%d reviews awaiting approval.', $pending_reviews, 'trustie' ) ),
+							(int) $pending_reviews
+						);
+					} else {
+						esc_html_e( 'No reviews awaiting approval.', 'trustie' );
+					}
+					?>
+				</p>
+				<?php if ( ! empty( $reviews_recent ) ) : ?>
+					<ul style="margin: 0 0 16px; padding-left: 18px;">
+						<?php foreach ( $reviews_recent as $c ) : ?>
+							<li>
+								<strong><?php echo esc_html( $c->comment_author ); ?></strong> —
+								<a href="<?php echo esc_url( admin_url( 'comment.php?action=editcomment&c=' . absint( $c->comment_ID ) ) ); ?>"><?php echo esc_html( wp_trim_words( $c->comment_content, 8 ) ); ?></a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+				<p style="margin: 0;">
+					<a href="<?php echo esc_url( admin_url( 'edit-comments.php?comment_type=review&comment_status=moderated' ) ); ?>" class="button button-primary">
+						<?php esc_html_e( 'Review Pending', 'trustie' ); ?>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'edit-comments.php?comment_type=review' ) ); ?>" class="button" style="margin-left: 8px;">
+						<?php esc_html_e( 'All Reviews', 'trustie' ); ?>
+					</a>
+				</p>
+			</div>
+
+			<div class="trustie-card" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px;">
+				<h2 style="margin-top: 0;">
+					<i class="fa-solid fa-quote-left" aria-hidden="true" style="color: #F4AF30;"></i>
+					<?php esc_html_e( 'Testimonials', 'trustie' ); ?>
+					<?php if ( $pending_testimonials > 0 ) : ?>
+						<span class="trustie-badge" style="background:#d63638; color:#fff; padding:2px 8px; border-radius:10px; font-size:12px; vertical-align:middle;"><?php echo (int) $pending_testimonials; ?></span>
+					<?php endif; ?>
+				</h2>
+				<p>
+					<?php
+					if ( $pending_testimonials > 0 ) {
+						printf(
+							/* translators: %d: pending count */
+							esc_html( _n( '%d testimonial awaiting approval.', '%d testimonials awaiting approval.', $pending_testimonials, 'trustie' ) ),
+							(int) $pending_testimonials
+						);
+					} else {
+						esc_html_e( 'No testimonials awaiting approval.', 'trustie' );
+					}
+					?>
+				</p>
+				<?php if ( ! empty( $testimonials_recent ) ) : ?>
+					<ul style="margin: 0 0 16px; padding-left: 18px;">
+						<?php foreach ( $testimonials_recent as $t ) : ?>
+							<li>
+								<strong><?php echo esc_html( get_post_meta( $t->ID, '_trustie_name', true ) ?: $t->post_title ); ?></strong> —
+								<a href="<?php echo esc_url( get_edit_post_link( $t->ID ) ); ?>"><?php echo esc_html( wp_trim_words( $t->post_content, 8 ) ); ?></a>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+				<p style="margin: 0;">
+					<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=trustie_testimonial&post_status=pending' ) ); ?>" class="button button-primary">
+						<?php esc_html_e( 'Review Pending', 'trustie' ); ?>
+					</a>
+					<a href="<?php echo esc_url( admin_url( 'edit.php?post_type=trustie_testimonial' ) ); ?>" class="button" style="margin-left: 8px;">
+						<?php esc_html_e( 'All Testimonials', 'trustie' ); ?>
+					</a>
+				</p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the Testimonials List sub-tab — recent testimonials of any status,
+	 * with status badge + quick-link to the WP edit page.
+	 */
+	private function render_testimonials_list_subtab( $only_pending = false ) {
+		$paged    = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing.
+		$per_page = 20;
+		$statuses = $only_pending ? array( 'pending' ) : array( 'publish', 'pending', 'draft', 'private' );
+		$query    = new WP_Query( array(
+			'post_type'      => 'trustie_testimonial',
+			'post_status'    => $statuses,
+			'posts_per_page' => $per_page,
+			'paged'          => $paged,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+		) );
+		$posts       = $query->posts;
+		$total_pages = (int) $query->max_num_pages;
+		?>
+		<?php if ( ! $only_pending ) : ?>
+			<p style="margin: 0 0 16px;">
+				<a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=trustie_testimonial' ) ); ?>" class="button button-primary">
+					<?php esc_html_e( 'Add New Testimonial', 'trustie' ); ?>
+				</a>
+			</p>
+		<?php endif; ?>
+		<?php if ( empty( $posts ) ) : ?>
+			<p><em><?php echo esc_html( $only_pending ? __( 'No testimonials awaiting moderation.', 'trustie' ) : __( 'No testimonials yet.', 'trustie' ) ); ?></em></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Author', 'trustie' ); ?></th>
+					<th><?php esc_html_e( 'Excerpt', 'trustie' ); ?></th>
+					<th style="width: 90px;"><?php esc_html_e( 'Rating', 'trustie' ); ?></th>
+					<th style="width: 110px;"><?php esc_html_e( 'Status', 'trustie' ); ?></th>
+					<th style="width: 110px;"><?php esc_html_e( 'Date', 'trustie' ); ?></th>
+					<th style="width: 100px;"><?php esc_html_e( 'Actions', 'trustie' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $posts as $t ) :
+					$author = get_post_meta( $t->ID, '_trustie_name', true ) ?: $t->post_title;
+					$rating = absint( get_post_meta( $t->ID, '_trustie_rating', true ) );
+					$status_label = ( 'pending' === $t->post_status ) ? __( 'Pending', 'trustie' ) : ucfirst( $t->post_status );
+					$status_color = ( 'pending' === $t->post_status ) ? '#d63638' : ( 'publish' === $t->post_status ? '#00a32a' : '#787c82' );
+					?>
+					<tr>
+						<td><strong><?php echo esc_html( $author ); ?></strong></td>
+						<td><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $t->post_content ), 16 ) ); ?></td>
+						<td>
+							<?php if ( $rating ) : ?>
+								<span style="color:#F4AF30;"><?php echo esc_html( str_repeat( '★', $rating ) ); ?></span><span style="color:#ddd;"><?php echo esc_html( str_repeat( '☆', 5 - $rating ) ); ?></span>
+							<?php else : ?>
+								&mdash;
+							<?php endif; ?>
+						</td>
+						<td><span style="color: <?php echo esc_attr( $status_color ); ?>; font-weight:600;"><?php echo esc_html( $status_label ); ?></span></td>
+						<td><?php echo esc_html( get_the_date( '', $t ) ); ?></td>
+						<td>
+							<a href="<?php echo esc_url( get_edit_post_link( $t->ID ) ); ?>"><?php esc_html_e( 'Edit', 'trustie' ); ?></a>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		if ( $total_pages > 1 ) {
+			$pagination = paginate_links( array(
+				'base'      => add_query_arg( 'paged', '%#%' ),
+				'format'    => '',
+				'current'   => $paged,
+				'total'     => $total_pages,
+				'prev_text' => '&laquo;',
+				'next_text' => '&raquo;',
+				'type'      => 'plain',
+			) );
+			if ( $pagination ) {
+				echo '<div class="tablenav" style="margin-top:10px;"><div class="tablenav-pages">' . wp_kses_post( $pagination ) . '</div></div>';
+			}
+		}
+	}
+
+	/**
+	 * Render the Reviews List sub-tab — recent product review comments of any
+	 * status with status badge + quick-link to the WP edit-comments page.
+	 */
+	private function render_reviews_list_subtab( $only_pending = false ) {
+		$paged    = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing.
+		$per_page = 20;
+		$status   = $only_pending ? 'hold' : 'all';
+		$comments = get_comments( array(
+			'type'    => 'review',
+			'status'  => $status,
+			'number'  => $per_page,
+			'offset'  => ( $paged - 1 ) * $per_page,
+			'orderby' => 'comment_date',
+			'order'   => 'DESC',
+		) );
+		$total       = (int) get_comments( array( 'type' => 'review', 'status' => $status, 'count' => true ) );
+		$total_pages = $per_page > 0 ? (int) ceil( $total / $per_page ) : 1;
+		?>
+		<?php if ( empty( $comments ) ) : ?>
+			<p><em><?php echo esc_html( $only_pending ? __( 'No reviews awaiting moderation.', 'trustie' ) : __( 'No reviews yet.', 'trustie' ) ); ?></em></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Author', 'trustie' ); ?></th>
+					<th><?php esc_html_e( 'Excerpt', 'trustie' ); ?></th>
+					<th style="width: 160px;"><?php esc_html_e( 'Product', 'trustie' ); ?></th>
+					<th style="width: 90px;"><?php esc_html_e( 'Rating', 'trustie' ); ?></th>
+					<th style="width: 110px;"><?php esc_html_e( 'Status', 'trustie' ); ?></th>
+					<th style="width: 110px;"><?php esc_html_e( 'Date', 'trustie' ); ?></th>
+					<th style="width: 100px;"><?php esc_html_e( 'Actions', 'trustie' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $comments as $c ) :
+					$rating = absint( get_comment_meta( $c->comment_ID, 'rating', true ) );
+					$status_label = ( '0' === (string) $c->comment_approved ) ? __( 'Pending', 'trustie' ) : ( ( 'spam' === $c->comment_approved ) ? __( 'Spam', 'trustie' ) : __( 'Approved', 'trustie' ) );
+					$status_color = ( '0' === (string) $c->comment_approved ) ? '#d63638' : ( ( '1' === (string) $c->comment_approved ) ? '#00a32a' : '#787c82' );
+					$product = function_exists( 'wc_get_product' ) && class_exists( 'WooCommerce' ) ? wc_get_product( $c->comment_post_ID ) : null;
+					?>
+					<tr>
+						<td><strong><?php echo esc_html( $c->comment_author ); ?></strong></td>
+						<td><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $c->comment_content ), 16 ) ); ?></td>
+						<td>
+							<?php if ( $product ) : ?>
+								<a href="<?php echo esc_url( get_edit_post_link( $c->comment_post_ID ) ); ?>"><?php echo esc_html( $product->get_name() ); ?></a>
+							<?php else : ?>
+								<?php echo esc_html( get_the_title( $c->comment_post_ID ) ); ?>
+							<?php endif; ?>
+						</td>
+						<td>
+							<?php if ( $rating ) : ?>
+								<span style="color:#F4AF30;"><?php echo esc_html( str_repeat( '★', $rating ) ); ?></span><span style="color:#ddd;"><?php echo esc_html( str_repeat( '☆', 5 - $rating ) ); ?></span>
+							<?php else : ?>
+								&mdash;
+							<?php endif; ?>
+						</td>
+						<td><span style="color: <?php echo esc_attr( $status_color ); ?>; font-weight:600;"><?php echo esc_html( $status_label ); ?></span></td>
+						<td><?php echo esc_html( get_comment_date( '', $c ) ); ?></td>
+						<td>
+							<a href="<?php echo esc_url( admin_url( 'comment.php?action=editcomment&c=' . absint( $c->comment_ID ) ) ); ?>"><?php esc_html_e( 'Edit', 'trustie' ); ?></a>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+		if ( $total_pages > 1 ) {
+			$pagination = paginate_links( array(
+				'base'      => add_query_arg( 'paged', '%#%' ),
+				'format'    => '',
+				'current'   => $paged,
+				'total'     => $total_pages,
+				'prev_text' => '&laquo;',
+				'next_text' => '&raquo;',
+				'type'      => 'plain',
+			) );
+			if ( $pagination ) {
+				echo '<div class="tablenav" style="margin-top:10px;"><div class="tablenav-pages">' . wp_kses_post( $pagination ) . '</div></div>';
+			}
+		}
+	}
+
+	/**
 	 * Render testimonials tab.
 	 */
 	private function render_testimonials_tab() {
+		// Sub-tab routing: Settings (default) | List | Moderation
+		$subtab = isset( $_GET['subtab'] ) ? sanitize_key( wp_unslash( $_GET['subtab'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing.
+		$base   = admin_url( 'admin.php?page=tracksies-trustie&tab=testimonials' );
+		$active = function ( $name ) use ( $subtab ) {
+			return $name === $subtab ? 'nav-tab-active' : ( 'settings' === $name && ! in_array( $subtab, array( 'list', 'moderation' ), true ) ? 'nav-tab-active' : '' );
+		};
+		?>
+		<h2 class="nav-tab-wrapper" style="margin-bottom: 20px;">
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'settings', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'settings' ) ); ?>">
+				<?php esc_html_e( 'Settings', 'trustie' ); ?>
+			</a>
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'list', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'list' ) ); ?>">
+				<?php esc_html_e( 'Testimonials List', 'trustie' ); ?>
+			</a>
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'moderation', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'moderation' ) ); ?>">
+				<?php esc_html_e( 'Moderation', 'trustie' ); ?>
+			</a>
+		</h2>
+		<?php
+		if ( 'list' === $subtab ) {
+			$this->render_testimonials_list_subtab( false );
+			return;
+		}
+		if ( 'moderation' === $subtab ) {
+			$this->render_testimonials_list_subtab( true );
+			return;
+		}
+		// Settings sub-tab (default) — existing settings UI below.
+
 		$settings = get_option( 'trustie_testimonial_settings', array() );
 		$defaults = array(
 			'use_external_cpt'       => false,
@@ -1862,6 +2213,7 @@ class Trustie_Settings {
 				<?php if ( class_exists( 'WooCommerce' ) ) : ?>
 					<?php esc_html_e( 'For product-specific feedback, use the Product Reviews tab.', 'trustie' ); ?>
 				<?php endif; ?>
+				<?php esc_html_e( 'View and moderate testimonials in the Testimonials List sub-tab above.', 'trustie' ); ?>
 			</p>
 		</div>
 
@@ -2180,6 +2532,35 @@ class Trustie_Settings {
 	 * Combines review request settings with review import/sync tools.
 	 */
 	private function render_reviews_tab() {
+		// Sub-tab routing: Settings (default) | List | Moderation
+		$subtab = isset( $_GET['subtab'] ) ? sanitize_key( wp_unslash( $_GET['subtab'] ) ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing.
+		$base   = admin_url( 'admin.php?page=tracksies-trustie&tab=reviews' );
+		$active = function ( $name ) use ( $subtab ) {
+			return $name === $subtab ? 'nav-tab-active' : ( 'settings' === $name && ! in_array( $subtab, array( 'list', 'moderation' ), true ) ? 'nav-tab-active' : '' );
+		};
+		?>
+		<h2 class="nav-tab-wrapper" style="margin-bottom: 20px;">
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'settings', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'settings' ) ); ?>">
+				<?php esc_html_e( 'Settings', 'trustie' ); ?>
+			</a>
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'list', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'list' ) ); ?>">
+				<?php esc_html_e( 'Reviews List', 'trustie' ); ?>
+			</a>
+			<a href="<?php echo esc_url( add_query_arg( 'subtab', 'moderation', $base ) ); ?>" class="nav-tab <?php echo esc_attr( $active( 'moderation' ) ); ?>">
+				<?php esc_html_e( 'Moderation', 'trustie' ); ?>
+			</a>
+		</h2>
+		<?php
+		if ( 'list' === $subtab ) {
+			$this->render_reviews_list_subtab( false );
+			return;
+		}
+		if ( 'moderation' === $subtab ) {
+			$this->render_reviews_list_subtab( true );
+			return;
+		}
+		// Settings sub-tab (default) — existing review settings UI below.
+
 		global $wpdb;
 
 		// Review request settings.
@@ -2215,7 +2596,7 @@ class Trustie_Settings {
 			<h3 style="margin: 0 0 8px; color: #1d2327;"><?php esc_html_e( 'What are Product Reviews?', 'trustie' ); ?></h3>
 			<p style="margin: 0; color: #50575e;">
 				<?php esc_html_e( 'Product reviews are feedback tied to specific WooCommerce products. Customers leave reviews on product pages after purchase.', 'trustie' ); ?>
-				<?php esc_html_e( 'For general business testimonials, use the Testimonials tab.', 'trustie' ); ?>
+				<?php esc_html_e( 'For general business testimonials, use the Testimonials tab. To approve / reject incoming reviews, use the Moderation tab.', 'trustie' ); ?>
 			</p>
 		</div>
 
@@ -2299,59 +2680,6 @@ class Trustie_Settings {
 			<?php submit_button( __( 'Save Settings', 'trustie' ) ); ?>
 		</form>
 
-		<hr style="margin: 30px 0;">
-
-		<!-- Import/Convert Section -->
-		<h2><?php esc_html_e( 'Import Reviews', 'trustie' ); ?></h2>
-
-		<?php if ( $comment_count > 0 ) : ?>
-			<div class="trustie-import-section" style="background: #fff; padding: 20px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px;">
-				<h3 style="margin-top: 0;"><?php esc_html_e( 'Convert Comments to Reviews', 'trustie' ); ?></h3>
-				<p class="description">
-					<?php
-					printf(
-						/* translators: %d: number of product comments found */
-						esc_html__( 'Found %d product comments that can be converted to reviews. Comments will be assigned a default rating.', 'trustie' ),
-						intval( $comment_count )
-					);
-					?>
-				</p>
-				<form method="post" action="">
-					<?php wp_nonce_field( 'trustie_import', 'trustie_import_nonce' ); ?>
-					<p>
-						<label>
-							<?php esc_html_e( 'Default star rating:', 'trustie' ); ?>
-							<select name="default_rating">
-								<option value="5">5 <?php esc_html_e( 'stars', 'trustie' ); ?></option>
-								<option value="4">4 <?php esc_html_e( 'stars', 'trustie' ); ?></option>
-								<option value="3">3 <?php esc_html_e( 'stars', 'trustie' ); ?></option>
-							</select>
-						</label>
-					</p>
-					<button type="submit" name="convert_comments" class="button button-primary">
-						<?php /* translators: %d: number of comments */ printf( esc_html__( 'Convert %d Comments to Reviews', 'trustie' ), intval( $comment_count ) ); ?>
-					</button>
-				</form>
-			</div>
-		<?php else : ?>
-			<p style="color: #666;">
-				<?php esc_html_e( 'No product comments found to convert. WooCommerce reviews are stored automatically when customers submit them.', 'trustie' ); ?>
-			</p>
-		<?php endif; ?>
-
-		<div class="trustie-import-section" style="background: #fff; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
-			<h3 style="margin-top: 0;"><?php esc_html_e( 'Sync Product Ratings', 'trustie' ); ?></h3>
-			<p class="description">
-				<?php esc_html_e( 'Recalculate average ratings and review counts for all products based on current reviews.', 'trustie' ); ?>
-			</p>
-			<form method="post" action="">
-				<?php wp_nonce_field( 'trustie_sync', 'trustie_sync_nonce' ); ?>
-				<button type="submit" name="sync_ratings" class="button">
-					<?php esc_html_e( 'Sync All Product Ratings', 'trustie' ); ?>
-				</button>
-			</form>
-		</div>
-
 		<?php
 		// Email Queue Section.
 		$this->render_email_queue_section();
@@ -2376,7 +2704,7 @@ class Trustie_Settings {
 		}
 
 		// Build URLs for queue tabs.
-		$base_url = add_query_arg( array( 'page' => 'trustie-settings', 'tab' => 'reviews' ), admin_url( 'admin.php' ) );
+		$base_url = add_query_arg( array( 'page' => 'tracksies-trustie', 'tab' => 'reviews' ), admin_url( 'admin.php' ) );
 		?>
 		<hr style="margin: 30px 0;">
 
@@ -2908,9 +3236,11 @@ class Trustie_Settings {
 			$input    = wp_unslash( $_POST['layout_settings'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array input, individual fields sanitized below.
 			$settings = get_option( 'trustie_layout_settings', array() );
 
-			$settings['reviews_page_id']             = absint( $input['reviews_page_id'] ?? 0 );
-			$settings['testimonials_page_layout']    = sanitize_text_field( $input['testimonials_page_layout'] ?? 'grid' );
-			$settings['testimonials_page_columns']   = absint( $input['testimonials_page_columns'] ?? 3 );
+			$settings['reviews_page_id']                    = absint( $input['reviews_page_id'] ?? 0 );
+			$settings['testimonials_page_layout']           = sanitize_text_field( $input['testimonials_page_layout'] ?? 'grid' );
+			$settings['testimonials_page_columns']          = max( 1, min( 4, absint( $input['testimonials_page_columns'] ?? 3 ) ) );
+			$settings['testimonials_page_columns_tablet']   = max( 1, min( 3, absint( $input['testimonials_page_columns_tablet'] ?? 2 ) ) );
+			$settings['testimonials_page_columns_mobile']   = max( 1, min( 2, absint( $input['testimonials_page_columns_mobile'] ?? 1 ) ) );
 
 			update_option( 'trustie_layout_settings', $settings );
 
@@ -3105,7 +3435,7 @@ class Trustie_Settings {
 							   max="10"
 							   class="small-text">
 						<p class="description">
-							<?php esc_html_e( 'Number of Google reviews to show (max 5 from API).', 'trustie' ); ?>
+							<?php esc_html_e( 'Number of individual Google reviews to display on the page (the Places API caps the displayed count at 5). A "See all reviews on Google" button links out to your full Google Business Profile, and your full Google review count is included in the aggregate score shown on your reviews summary.', 'trustie' ); ?>
 						</p>
 					</td>
 				</tr>
@@ -3177,9 +3507,7 @@ class Trustie_Settings {
 			<?php
 			// Show feature status - enabled/disabled via Features tab.
 			$widget_feature_enabled = $this->is_feature_enabled( 'trustie_free.floating_widget' );
-			$features_url = $tracksies_active
-				? admin_url( 'admin.php?page=tracksies-settings&tab=features' )
-				: admin_url( 'admin.php?page=trustie-settings&tab=features' );
+			$features_url = admin_url( 'admin.php?page=tracksies-settings&tab=features' );
 			?>
 			<?php if ( ! $widget_feature_enabled ) : ?>
 				<div class="notice notice-warning inline" style="margin: 0 0 20px;">

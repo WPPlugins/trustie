@@ -131,9 +131,8 @@ $show_widget_colours = apply_filters( 'tracksies_designer_show_widget_colours', 
 		</div>
 
 		<?php
-		// Button text colours are Pro/Woo-only features.
-		// Free uses white text on primary/secondary colour for all buttons.
-		$show_advanced_buttons = defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRACKSIES_PLUGIN_FILE' );
+		// Custom button text colours require Tracksies HQ; Free uses white text.
+		$show_advanced_buttons = defined( 'TRACKSIES_PLUGIN_FILE' );
 		if ( $show_advanced_buttons ) :
 		?>
 		<div class="color-field">
