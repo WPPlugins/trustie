@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_HELPERS_VERSION' ) || class_exists( 'Tracksies_Helpers', false ) ) {
 	return;
 }
-define( 'TRACKSIES_HELPERS_VERSION', '1.0.0' );
+define( 'TRACKSIES_HELPERS_VERSION', '1.0.1' );
 define( 'TRACKSIES_HELPERS_LOADED', true ); // Backward compat.
 
 /**
@@ -106,7 +106,11 @@ class Tracksies_Helpers {
 	 */
 	public static function format_money( $amount ) {
 		if ( function_exists( 'wc_price' ) ) {
-			return wc_price( $amount );
+			// strip_tags so callers like esc_html( tracksies_format_money( ... ) )
+			// in customer intel panel emails don't escape wc_price's <span> wrap
+			// to literal text. Callers that need the HTML wrap can call wc_price()
+			// directly and use wp_kses_post().
+			return strip_tags( wc_price( $amount ) );
 		}
 		return '$' . number_format( (float) $amount, 2 );
 	}
@@ -141,9 +145,22 @@ class Tracksies_Helpers {
 	 * @return int|false Insert ID or false on failure.
 	 */
 	public static function audit_log( $action, $object_type, $object_id = null, $old_value = null, $new_value = null ) {
-		// Check if audit logging is enabled.
+		// Feature-level gate: is the audit log module available at all?
 		if ( ! tracksies_feature_enabled( 'hq.audit_log' ) ) {
 			return false;
+		}
+
+		// Runtime gate: has the shop owner actually turned logging on? The
+		// class defaults its settings to disabled — audit capture is opt-in
+		// because it can grow the database significantly. Without this
+		// check, helper-driven writes fill the audit table regardless of
+		// the settings toggle, which is the opposite of what "disabled"
+		// should mean.
+		if ( class_exists( 'Tracksies_Audit_Log' ) ) {
+			$audit = Tracksies_Audit_Log::get_instance();
+			if ( method_exists( $audit, 'is_enabled' ) && ! $audit->is_enabled() ) {
+				return false;
+			}
 		}
 
 		global $wpdb;
@@ -256,7 +273,9 @@ class Tracksies_Helpers {
 	 * @return string Sanitized status.
 	 */
 	public static function sanitize_customer_status( $status ) {
-		$valid_statuses = array( 'active', 'vip', 'at_risk', 'churned', 'flagged', 'do_not_serve' );
+		// Must match the ENUM in the tracksies_customers table:
+		// ENUM('active','vip','caution','banned') DEFAULT 'active'.
+		$valid_statuses = array( 'active', 'vip', 'caution', 'banned' );
 		$status         = strtolower( sanitize_text_field( $status ) );
 		return in_array( $status, $valid_statuses, true ) ? $status : 'active';
 	}
@@ -270,12 +289,10 @@ class Tracksies_Helpers {
 	 */
 	public static function get_status_label( $status ) {
 		$labels = array(
-			'active'       => __( 'Active', 'tracksies' ),
-			'vip'          => __( 'VIP', 'tracksies' ),
-			'at_risk'      => __( 'At Risk', 'tracksies' ),
-			'churned'      => __( 'Churned', 'tracksies' ),
-			'flagged'      => __( 'Flagged', 'tracksies' ),
-			'do_not_serve' => __( 'Do Not Serve', 'tracksies' ),
+			'active'  => __( 'Active', 'trustie' ),
+			'vip'     => __( 'VIP', 'trustie' ),
+			'caution' => __( 'Caution', 'trustie' ),
+			'banned'  => __( 'Do Not Serve', 'trustie' ),
 		);
 		return $labels[ $status ] ?? ucfirst( str_replace( '_', ' ', $status ) );
 	}
@@ -289,12 +306,10 @@ class Tracksies_Helpers {
 	 */
 	public static function get_status_class( $status ) {
 		$classes = array(
-			'active'       => 'status-active',
-			'vip'          => 'status-vip',
-			'at_risk'      => 'status-at-risk',
-			'churned'      => 'status-churned',
-			'flagged'      => 'status-flagged',
-			'do_not_serve' => 'status-dns',
+			'active'  => 'status-active',
+			'vip'     => 'status-vip',
+			'caution' => 'status-caution',
+			'banned'  => 'status-banned',
 		);
 		return $classes[ $status ] ?? 'status-default';
 	}

@@ -861,7 +861,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -945,7 +945,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;

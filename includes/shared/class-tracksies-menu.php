@@ -122,7 +122,7 @@ class Tracksies_Menu {
 	 * Remove the duplicate submenu WordPress creates for the parent.
 	 */
 	public function remove_duplicate_submenu() {
-		remove_submenu_page( 'tracksies', 'tracksies' );
+		remove_submenu_page( 'tracksies', 'trustie' );
 	}
 
 	/**

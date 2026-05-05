@@ -508,11 +508,12 @@ class Trustie_Reviews_Page {
 
 		// Get testimonials stats.
 		if ( class_exists( 'Trustie_Testimonials' ) && $this->is_feature_enabled( 'testimonials' ) ) {
-			$testimonial_count = $this->get_testimonial_count();
-			$stats['sources']['testimonial'] = $testimonial_count;
-			// Testimonials are counted with a default 5-star rating for aggregate.
-			$stats['breakdown'][5] += $testimonial_count;
-			$stats['total'] += $testimonial_count;
+			$distribution = Trustie_Testimonials::get_instance()->get_rating_distribution();
+			$stats['sources']['testimonial'] = $distribution['total'];
+			$stats['total'] += $distribution['total'];
+			foreach ( $distribution['breakdown'] as $rating => $count ) {
+				$stats['breakdown'][ $rating ] += $count;
+			}
 		}
 
 		// Get Google reviews stats.
@@ -538,23 +539,7 @@ class Trustie_Reviews_Page {
 		return $stats;
 	}
 
-	/**
-	 * Get testimonial count.
-	 *
-	 * @return int
-	 */
-	private function get_testimonial_count() {
-		if ( ! class_exists( 'Trustie_Testimonials' ) ) {
-			return 0;
-		}
-
-		$handler      = Trustie_Testimonials::get_instance();
-		$testimonials = $handler->get_testimonials( array( 'limit' => 100 ) );
-
-		return count( $testimonials );
-	}
-
-	/**
+/**
 	 * Get Google review stats.
 	 *
 	 * @return array

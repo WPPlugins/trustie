@@ -417,6 +417,13 @@
 .trustie-testimonial-slider {
 	position: relative;
 	overflow: hidden;
+	width: 100%;
+	max-width: 100%;
+	/* Allow shrinking inside flex parents. Without min-width: 0 the inner
+	   .trustie-slider-track (which is slideCount * 100% wide) makes the
+	   slider claim that intrinsic width as its flex-basis and overflow. */
+	min-width: 0;
+	box-sizing: border-box;
 }
 
 .trustie-slider-track {

@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.18
+Stable tag: 1.1.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -238,6 +238,13 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.19 =
+* Update: Readme description refreshed for clearer wp.org positioning.
+* Fix: Testimonial ratings now show each testimonial's actual rating instead of treating all as 5★.
+* Fix: Testimonial owner responses now display correctly.
+* Improvement: Testimonial card spacing — equal, airier gaps between stars, title, and content.
+* Improvement: Review cards inherit Bricks builder fonts via a layered fallback chain.
 
 = 1.1.18 =
 * New: Choose the number of review and testimonial card columns at three screen sizes — desktop, tablet, and phone. Configure under Trustie → Settings → Display Settings.

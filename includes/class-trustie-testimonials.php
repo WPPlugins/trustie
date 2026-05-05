@@ -718,6 +718,7 @@ class Trustie_Testimonials {
 			'limit'       => 10,
 			'show_rating' => 'yes',
 			'show_photo'  => 'yes',
+			'show_date'   => 'no', // render_testimonial_card honours show_date; the slider was stripping it from its accepted atts so the card's isset() check killed the date even when the caller passed it.
 			'autoplay'    => 'no',
 			'speed'       => 5000,
 			'arrows'      => 'yes',
@@ -751,7 +752,8 @@ class Trustie_Testimonials {
 		ob_start();
 		?>
 		<?php
-		// Slider styles use CSS variables from get_custom_css() — no inline overrides needed.
+		// Slider styles use CSS variables from Brand Hub (output at :root via
+		// the tracksies-brand-hub-vars stylesheet) — no inline overrides needed.
 		?>
 		<div id="<?php echo esc_attr( $slider_id ); ?>"
 			class="trustie-testimonial-slider <?php echo esc_attr( $atts['class'] ); ?>"
@@ -955,6 +957,68 @@ class Trustie_Testimonials {
 			'content' => $content,
 			'photo'   => $photo,
 			'date'    => $post->post_date,
+		);
+	}
+
+	/**
+	 * Get rating distribution + total count for stats — direct meta query,
+	 * avoids fetching whole testimonial objects when only ratings are needed.
+	 *
+	 * Used by reviews-page get_review_stats() so the breakdown bar isn't paying
+	 * for name/company/role/photo lookups it never reads. Posts without a rating
+	 * meta default to 5 (matches widget collect_testimonials() behaviour).
+	 *
+	 * @return array { 'breakdown' => array(1..5 => count), 'total' => int }
+	 */
+	public function get_rating_distribution() {
+		$settings  = $this->get_testimonial_settings();
+		$post_type = self::POST_TYPE;
+		$rating_key = '_trustie_rating';
+		if ( ! empty( $settings['use_external_cpt'] ) && ! empty( $settings['external_cpt'] ) ) {
+			$post_type = $settings['external_cpt'];
+			$field_map = $settings['field_mapping'] ?? array();
+			if ( ! empty( $field_map['rating'] ) ) {
+				$rating_key = $field_map['rating'];
+			}
+		}
+
+		global $wpdb;
+
+		// One grouped query for the rating distribution.
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT pm.meta_value AS rating, COUNT(*) AS cnt
+			 FROM {$wpdb->postmeta} pm
+			 INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
+			 WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish'
+			 GROUP BY pm.meta_value
+			 LIMIT 100",
+			$rating_key,
+			$post_type
+		) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$breakdown   = array( 1 => 0, 2 => 0, 3 => 0, 4 => 0, 5 => 0 );
+		$with_rating = 0;
+		foreach ( (array) $rows as $row ) {
+			$rating = (int) $row->rating;
+			if ( $rating >= 1 && $rating <= 5 ) {
+				$breakdown[ $rating ] += (int) $row->cnt;
+				$with_rating          += (int) $row->cnt;
+			}
+		}
+
+		// Posts without a rating meta default to 5.
+		$total_published = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish'",
+			$post_type
+		) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$missing = max( 0, $total_published - $with_rating );
+		if ( $missing > 0 ) {
+			$breakdown[5] += $missing;
+		}
+
+		return array(
+			'breakdown' => $breakdown,
+			'total'     => $total_published,
 		);
 	}
 
@@ -1357,63 +1421,4 @@ class Trustie_Testimonials {
 		return $data;
 	}
 
-	/**
-	 * Get custom CSS with Brand Hub variables.
-	 *
-	 * Outputs CSS variables from Designer/Brand Hub for testimonial styling.
-	 *
-	 * @return string CSS rules.
-	 */
-	private function get_custom_css() {
-		$settings = function_exists( 'trustie_get_settings' ) ? trustie_get_settings() : array();
-
-		// Get colors with defaults (sanitized for CSS output).
-		$star_color       = sanitize_hex_color( $settings['star_color'] ?? '#FFB800' ) ?: '#FFB800';
-		$star_empty_color = sanitize_hex_color( $settings['star_empty_color'] ?? '#E0E0E0' ) ?: '#E0E0E0';
-		$primary_color    = sanitize_hex_color( $settings['primary_color'] ?? '#0073aa' ) ?: '#0073aa';
-
-		// Shadow settings.
-		$shadow_card = 'none';
-		$shadow_card_hover = 'none';
-		if ( ! empty( $settings['enable_shadows'] ) ) {
-			$shadow_card = '0 2px 8px rgba(0, 0, 0, 0.08)';
-			$shadow_card_hover = '0 4px 16px rgba(0, 0, 0, 0.12)';
-		}
-
-		// Hover/animation settings.
-		$transition = '0s';
-		$hover_lift = 'none';
-		if ( ! empty( $settings['enable_hover'] ) ) {
-			$transition = '0.2s ease';
-			$hover_lift = 'translateY(-2px)';
-		}
-
-		// Border radius.
-		$border_radius = '8px';
-		$radius_setting = $settings['border_radius'] ?? 'medium';
-		switch ( $radius_setting ) {
-			case 'none':
-				$border_radius = '0';
-				break;
-			case 'small':
-				$border_radius = '4px';
-				break;
-			case 'large':
-				$border_radius = '12px';
-				break;
-		}
-
-		return "
-			:root {
-				--tracksies-rating-star-color: {$star_color};
-				--tracksies-rating-star-empty: {$star_empty_color};
-				--tracksies-color-primary: {$primary_color};
-				--tracksies-shadow-card: {$shadow_card};
-				--tracksies-shadow-card-hover: {$shadow_card_hover};
-				--tracksies-transition-fast: {$transition};
-				--tracksies-hover-lift: {$hover_lift};
-				--tracksies-border-radius: {$border_radius};
-			}
-		";
-	}
 }

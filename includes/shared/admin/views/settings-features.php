@@ -58,7 +58,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 	<!-- Helpful notice -->
 	<div class="tracksies-features-notice">
 		<i class="fa-solid fa-lightbulb"></i>
-		<span><?php esc_html_e( 'Turn off features you don\'t use. Like switching off a light in an empty room, every little bit helps your site run more efficiently.', 'tracksies' ); ?></span>
+		<span><?php esc_html_e( 'Turn off features you don\'t use. Like switching off a light in an empty room, every little bit helps your site run more efficiently.', 'trustie' ); ?></span>
 	</div>
 
 	<?php if ( count( $available_categories ) > 1 ) : ?>
@@ -96,7 +96,7 @@ if ( ! isset( $available_categories[ $current_subtab ] ) && ! empty( $available_
 			<?php if ( empty( $cat_features ) ) : ?>
 				<div class="tracksies-empty-state">
 					<i class="fa-solid <?php echo esc_attr( $cat_info['icon'] ); ?> fa-2x"></i>
-					<p><?php esc_html_e( 'No features available in this category yet.', 'tracksies' ); ?></p>
+					<p><?php esc_html_e( 'No features available in this category yet.', 'trustie' ); ?></p>
 				</div>
 			<?php elseif ( 'modules' === $cat_key ) : ?>
 				<!-- Modules as plugin tiles -->
@@ -809,7 +809,7 @@ jQuery(document).ready(function($) {
 		}).fail(function() {
 			// Revert on error.
 			$checkbox.prop('checked', !enabled).prop('disabled', false);
-			alert('<?php echo esc_js( __( 'An error occurred. Please try again.', 'tracksies' ) ); ?>');
+			alert('<?php echo esc_js( __( 'An error occurred. Please try again.', 'trustie' ) ); ?>');
 		});
 	});
 });

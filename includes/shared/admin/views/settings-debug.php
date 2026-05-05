@@ -557,7 +557,6 @@ jQuery(document).ready(function($) {
 		}
 
 		var plugin = $(this).data('plugin');
-		var $container = $('#log-entries-' + plugin);
 
 		$.ajax({
 			url: ajaxurl,
@@ -569,7 +568,7 @@ jQuery(document).ready(function($) {
 			},
 			success: function(response) {
 				if (response.success) {
-					$container.html(response.data.html);
+					window.location.reload();
 				}
 			}
 		});

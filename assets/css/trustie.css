@@ -1194,7 +1194,7 @@ body.elementor-default .breakdown-fill {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 12px;
+	margin-bottom: 16px;
 	flex-wrap: wrap;
 	gap: 8px;
 }
@@ -1238,7 +1238,7 @@ body.elementor-default .breakdown-fill {
 
 /* Card Title */
 .trustie-review-card__title {
-	margin: 0 0 10px 0;
+	margin: 0 0 16px 0;
 	font-size: var(--tracksies-font-size-large, 16px);
 	font-weight: 600;
 	color: var(--tracksies-color-text, #333);

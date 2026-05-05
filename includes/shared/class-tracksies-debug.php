@@ -139,11 +139,19 @@ class Tracksies_Debug {
 		unset( $option[ $plugin ] );
 		update_option( 'tracksies_debug', $option );
 
-		// Delete log file to clean up.
+		// Delete log file + rotation backup to clean up. Without removing
+		// the .old companion the dir can never go empty, so cleanup_empty_dir
+		// would always leave a leftover folder behind for sites that have
+		// hit the 5MB / 7-day rotation threshold.
 		$log_file   = self::get_log_file( $plugin );
 		$filesystem = self::get_filesystem();
-		if ( $filesystem && $filesystem->exists( $log_file ) ) {
-			$filesystem->delete( $log_file );
+		if ( $filesystem ) {
+			if ( $filesystem->exists( $log_file ) ) {
+				$filesystem->delete( $log_file );
+			}
+			if ( $filesystem->exists( $log_file . '.old' ) ) {
+				$filesystem->delete( $log_file . '.old' );
+			}
 		}
 
 		// If no more logs, remove directory.
@@ -165,13 +173,26 @@ class Tracksies_Debug {
 			return;
 		}
 
-		// Add .htaccess to prevent direct access.
+		// Add .htaccess to prevent direct access (Apache).
 		$htaccess = $dir . '/.htaccess';
 		if ( ! $filesystem->exists( $htaccess ) ) {
 			$filesystem->put_contents( $htaccess, 'deny from all', FS_CHMOD_FILE );
 		}
 
-		// Add index.php.
+		// Add web.config for IIS — .htaccess is Apache-only, so IIS needs
+		// its own rule to refuse direct requests for .log files.
+		$webconfig = $dir . '/web.config';
+		if ( ! $filesystem->exists( $webconfig ) ) {
+			$webconfig_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n\t<system.webServer>\n\t\t<authorization>\n\t\t\t<deny users=\"*\" />\n\t\t</authorization>\n\t</system.webServer>\n</configuration>\n";
+			$filesystem->put_contents( $webconfig, $webconfig_xml, FS_CHMOD_FILE );
+		}
+
+		// Add index.php — prevents directory listing if the server ignores
+		// .htaccess (e.g. nginx). Logs on nginx are still reachable by direct
+		// filename; the log contents are redacted of free-text PII so the
+		// residual exposure is customer IDs + status transitions. Nginx
+		// hosts should add a location block for wp-content/uploads/
+		// tracksies-logs/ in their site config — noted in the admin Debug tab.
 		$index = $dir . '/index.php';
 		if ( ! $filesystem->exists( $index ) ) {
 			$filesystem->put_contents( $index, '<?php // Silence is golden', FS_CHMOD_FILE );
@@ -187,15 +208,32 @@ class Tracksies_Debug {
 			return;
 		}
 
-		$files = glob( $dir . '/*.log' );
-		if ( empty( $files ) ) {
-			$filesystem = self::get_filesystem();
-			if ( $filesystem ) {
-				$filesystem->delete( $dir . '/.htaccess' );
-				$filesystem->delete( $dir . '/index.php' );
-				$filesystem->rmdir( $dir );
+		// Only remove the dir if no plugin still has logs (current OR rotated).
+		// Without checking .log.old too, a rotation-backup leftover would
+		// silently block rmdir while leaving the security/index files behind.
+		$log_files = array_merge(
+			glob( $dir . '/*.log' ) ?: array(),
+			glob( $dir . '/*.log.old' ) ?: array()
+		);
+		if ( ! empty( $log_files ) ) {
+			return;
+		}
+
+		$filesystem = self::get_filesystem();
+		if ( ! $filesystem ) {
+			return;
+		}
+
+		// Remove all files seeded by ensure_log_dir before rmdir. web.config
+		// was added in def56732 for IIS hardening; keep this list in sync with
+		// ensure_log_dir() above so rmdir doesn't fail with a stale companion.
+		foreach ( array( '.htaccess', 'index.php', 'web.config' ) as $file ) {
+			$path = $dir . '/' . $file;
+			if ( $filesystem->exists( $path ) ) {
+				$filesystem->delete( $path );
 			}
 		}
+		$filesystem->rmdir( $dir );
 	}
 
 	/**
@@ -407,7 +445,7 @@ class Tracksies_Debug {
 			);
 		}
 
-		if ( defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRUSTIE_VERSION' ) ) {
 			$plugins['trustie'] = array(
 				'label' => __( 'Trustie', 'trustie' ),
 				'icon'  => 'fa-star',
