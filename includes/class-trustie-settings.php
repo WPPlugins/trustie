@@ -88,12 +88,28 @@ class Trustie_Settings {
 	 * Add admin menu.
 	 *
 	 * When Tracksies HQ is active: No separate menu - uses Tracksies Designer, Features, etc.
+	 * When Trustie Pro is active: Pro owns the Trustie admin page entirely; this class
+	 * registers no menu, only its always-on AJAX handlers (which fire from the constructor).
 	 * When standalone: Create own Trustie top-level menu with Designer and Settings.
 	 */
 	public function add_admin_menu() {
+		// Trustie Pro registers its own Trustie admin page (Trustie_Pro_Admin_Page).
+		// Letting this class also add `tracksies-trustie` submenu causes a duplicate
+		// Settings UI to render alongside Pro's. AJAX handlers registered in the
+		// constructor are unaffected by this early return. Note: while Free + Pro
+		// are mutually exclusive at the plugin level, Pro bundles this class via
+		// includes/testimonials/, so this code path DOES run inside Pro and the
+		// gate is load-bearing — without it the sync from Free reintroduces the
+		// duplicate UI (regression caught 2026-05-08, fa25a721 originally fixed it
+		// in Pro's bundle, lost on a subsequent Free→Pro sync).
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			return;
+		}
+
 		// Check if another Tracksies plugin already created the menu.
-		// Check for: Tracksies HQ or Pipesie.
+		// Check for: Tracksies HQ, Trustie Pro, or Pipesie.
 		$tracksies_menu_exists = defined( 'TRACKSIES_PLUGIN_FILE' )
+			|| defined( 'TRUSTIE_PRO_VERSION' )
 			|| defined( 'TRACKSIES_PIPESIE_VERSION' );
 
 		if ( $tracksies_menu_exists ) {
@@ -2696,11 +2712,12 @@ class Trustie_Settings {
 		// Get current queue view.
 		$queue_view = isset( $_GET['queue'] ) ? sanitize_key( wp_unslash( $_GET['queue'] ) ) : 'pending'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Queue view navigation, no data processing.
 
-		// Get emails based on view.
+		// Get emails based on view. -1 = unlimited; 30-day retention via the
+		// daily cleanup cron caps the natural set so this stays bounded.
 		if ( 'sent' === $queue_view ) {
-			$emails = $requests->get_sent_emails( 20 );
+			$emails = $requests->get_sent_emails( -1 );
 		} else {
-			$emails = $requests->get_pending_emails( 20 );
+			$emails = $requests->get_pending_emails( -1 );
 		}
 
 		// Build URLs for queue tabs.

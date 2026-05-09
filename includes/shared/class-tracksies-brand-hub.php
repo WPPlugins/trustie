@@ -861,7 +861,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -945,7 +945,7 @@ class Tracksies_Brand_Hub {
 		// Check if this is a Tracksies-related page.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page detection, no data processing.
 		$page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
-		$is_tracksies = strpos( $page, 'trustie' ) !== false || strpos( $page, 'trustie' ) !== false;
+		$is_tracksies = strpos( $page, 'tracksies' ) !== false || strpos( $page, 'trustie' ) !== false;
 
 		if ( ! $is_tracksies ) {
 			return;
@@ -3185,18 +3185,25 @@ class Tracksies_Brand_Hub {
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
 			<title><?php echo esc_html( $title ); ?></title>
 			<?php
-			// Font Awesome - inline local bundled CSS for WP.org compliance (no <link> tags in standalone docs).
+			// Font Awesome — inline local bundled CSS for PDFs and site docs (DOMPDF
+			// has no external CSS support; standalone HTML docs need self-contained
+			// styling). Skip for emails: Gmail/Outlook strip <style> blocks anyway,
+			// @font-face is unreliable across email clients, and the FA dump is
+			// ~80KB which inflates every email past Gravity SMTP's 64KB log column
+			// and bloats deliverability for zero rendered benefit.
 			$fa_path    = '';
 			$fa_url_base = '';
-			if ( defined( 'TRUSTIE_PLUGIN_DIR' ) ) {
-				$fa_path     = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
-				$fa_url_base = TRUSTIE_PLUGIN_URL . 'assets/css/webfonts/';
-			} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
-				$fa_path     = TRACKSIES_HQ_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
-				$fa_url_base = TRACKSIES_HQ_PLUGIN_URL . 'assets/css/webfonts/';
-			} elseif ( defined( 'TRACKSIES_PIPESIE_PLUGIN_DIR' ) ) {
-				$fa_path     = TRACKSIES_PIPESIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
-				$fa_url_base = TRACKSIES_PIPESIE_PLUGIN_URL . 'assets/css/webfonts/';
+			if ( 'email' !== $context ) {
+				if ( defined( 'TRUSTIE_PLUGIN_DIR' ) ) {
+					$fa_path     = TRUSTIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+					$fa_url_base = TRUSTIE_PLUGIN_URL . 'assets/css/webfonts/';
+				} elseif ( defined( 'TRACKSIES_HQ_PLUGIN_DIR' ) ) {
+					$fa_path     = TRACKSIES_HQ_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+					$fa_url_base = TRACKSIES_HQ_PLUGIN_URL . 'assets/css/webfonts/';
+				} elseif ( defined( 'TRACKSIES_PIPESIE_PLUGIN_DIR' ) ) {
+					$fa_path     = TRACKSIES_PIPESIE_PLUGIN_DIR . 'assets/css/fontawesome/all.min.css';
+					$fa_url_base = TRACKSIES_PIPESIE_PLUGIN_URL . 'assets/css/webfonts/';
+				}
 			}
 			if ( $fa_path && file_exists( $fa_path ) ) :
 				$fa_filesystem = self::get_doc_filesystem();
@@ -3248,30 +3255,11 @@ class Tracksies_Brand_Hub {
 		<body style="margin: 0; padding: 0; background-color: <?php echo esc_attr( $styles['background'] ); ?>; font-family: <?php echo esc_attr( $body_font ); ?>; font-size: <?php echo esc_attr( $styles['font_size'] ); ?>; color: <?php echo esc_attr( $styles['color'] ); ?>;">
 		<?php endif; ?>
 			<?php if ( 'email' === $context ) : ?>
-				<!-- Email wrapper table for compatibility -->
-				<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f0f0f1;">
-					<tr>
-						<td align="center" style="padding: 20px 0;">
-							<table width="600" cellpadding="0" cellspacing="0" border="0" style="background-color: <?php echo esc_attr( $styles['background'] ); ?>; border: 1px solid <?php echo esc_attr( $styles['border'] ); ?>;">
-								<tr>
-									<td>
-										<?php echo $header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Header HTML from render_header(). ?>
-									</td>
-								</tr>
-								<tr>
-									<td style="padding: 30px;">
-										<?php echo $body_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Body content from caller. ?>
-									</td>
-								</tr>
-								<tr>
-									<td>
-										<?php echo $footer; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Footer HTML from render_footer(). ?>
-									</td>
-								</tr>
-							</table>
-						</td>
-					</tr>
-				</table>
+				<?php echo $header; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Header HTML from render_header(). ?>
+				<div style="padding: 30px;">
+					<?php echo $body_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Body content from caller. ?>
+				</div>
+				<?php echo $footer; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Footer HTML from render_footer(). ?>
 			<?php elseif ( 'site' === $context ) : ?>
 				<!-- Site/frontend preview - no header/footer -->
 				<div class="site-preview" style="padding: 20px;">

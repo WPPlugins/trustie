@@ -33,13 +33,13 @@ $settings  = $brand_hub->get_settings();
 		?>
 	</style>
 </head>
-<body style="margin: 0; padding: 0; background-color: <?php echo esc_attr( $styles['background'] ); ?>; font-family: <?php echo esc_attr( $styles['font_body'] ); ?>; font-size: <?php echo esc_attr( $styles['font_size'] ); ?>; color: <?php echo esc_attr( $styles['color'] ); ?>; -webkit-text-size-adjust: none;">
+<body style="margin: 0; padding: 0; background-color: #ffffff; font-family: <?php echo esc_attr( $styles['font_body'] ); ?>; font-size: <?php echo esc_attr( $styles['font_size'] ); ?>; color: <?php echo esc_attr( $styles['color'] ); ?>; -webkit-text-size-adjust: none;">
 	<!-- Outer wrapper table -->
-	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: <?php echo esc_attr( $styles['background'] ); ?>;">
+	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff;">
 		<tr>
 			<td align="center" style="padding: 20px 0;">
 				<!-- Inner 600px container -->
-				<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="background-color: <?php echo esc_attr( $styles['surface'] ); ?>; border: 1px solid <?php echo esc_attr( $styles['border'] ); ?>; max-width: 600px; width: 100%;">
+				<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; max-width: 600px; width: 100%;">
 					<!-- Brand Hub Header -->
 					<tr>
 						<td>
@@ -48,7 +48,7 @@ $settings  = $brand_hub->get_settings();
 					</tr>
 					<!-- Body Content -->
 					<tr>
-						<td style="padding: 30px; background-color: <?php echo esc_attr( $styles['surface'] ); ?>;">
+						<td style="padding: 30px; background-color: #ffffff;">
 							<?php if ( $email_heading ) : ?>
 								<h1 style="margin: 0 0 20px; color: <?php echo esc_attr( $styles['color'] ); ?>; font-family: <?php echo esc_attr( $styles['font_heading'] ); ?>; font-size: <?php echo esc_attr( $settings['font_sizes']['heading'] ); ?>px; font-weight: 600; line-height: 1.3;">
 									<?php echo wp_kses_post( $email_heading ); ?>

@@ -1165,12 +1165,16 @@ body.elementor-default .breakdown-fill {
 	border: 1px solid var(--tracksies-color-border, #e0e0e0);
 	border-radius: var(--tracksies-radius-medium, 8px);
 	padding: 20px;
-	font-family: var(--tracksies-font-body, inherit);
+	/* Bricks-aware fallback chain — without it the card lands on `inherit`
+	   when Brand Hub's font var is empty, picking up whatever the parent
+	   template uses (often the wrong font under Bricks templates). */
+	font-family: var(--tracksies-font-body, var(--bricks-body-font-family, var(--global-body-font-family, inherit)));
 	color: inherit;
 	box-shadow: var(--tracksies-shadow-card, none);
 	transition: box-shadow var(--tracksies-transition-fast, 0s), transform var(--tracksies-transition-fast, 0s);
 	/* Container context for the custom-fields grid to collapse below 400px card width. */
 	container-type: inline-size;
+	margin-bottom: 1.25rem;
 }
 
 .trustie-review-card:hover {
@@ -1194,7 +1198,7 @@ body.elementor-default .breakdown-fill {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 16px;
+	margin-bottom: 12px;
 	flex-wrap: wrap;
 	gap: 8px;
 }
@@ -1238,11 +1242,15 @@ body.elementor-default .breakdown-fill {
 
 /* Card Title */
 .trustie-review-card__title {
-	margin: 0 0 16px 0;
+	margin: 0 0 10px 0;
 	font-size: var(--tracksies-font-size-large, 16px);
 	font-weight: 600;
 	color: var(--tracksies-color-text, #333);
-	font-family: var(--tracksies-font-heading, inherit);
+	/* Heading var first, then body var, then Bricks/global, then inherit.
+	   Same defensive chain as the card wrapper — without it, an empty
+	   Brand Hub heading var lands on `inherit` and pulls whatever font
+	   the Bricks template happens to expose. */
+	font-family: var(--tracksies-font-heading, var(--tracksies-font-body, var(--bricks-body-font-family, var(--global-body-font-family, inherit))));
 }
 
 /* Card Content */
@@ -1295,8 +1303,7 @@ body.elementor-default .breakdown-fill {
 	gap: 12px;
 	font-size: var(--tracksies-font-size-small, 13px);
 	color: var(--tracksies-color-text-light, #666);
-	padding-top: 12px;
-	border-top: 1px solid var(--tracksies-color-border, #e0e0e0);
+	margin-top: 1rem;
 }
 
 .trustie-review-card__avatar {
@@ -1414,7 +1421,6 @@ body.elementor-default .breakdown-fill {
 	gap: 4px;
 	font-size: 12px;
 	color: var(--tracksies-color-text-light, #888);
-	margin-left: auto;
 }
 
 .trustie-review-card__source img {
@@ -1443,7 +1449,6 @@ body.elementor-default .breakdown-fill {
 .trustie-review-card__footer {
 	margin-top: 12px;
 	padding-top: 12px;
-	border-top: 1px solid var(--tracksies-color-border, #e0e0e0);
 }
 
 .trustie-review-card__helpful {
@@ -1486,20 +1491,24 @@ body.elementor-default .breakdown-fill {
 	color: var(--tracksies-color-text, #333);
 }
 
-/* Scale fields sit inside a single grid cell with the label stacked above
-   the slider track. Slider visuals come from .trustie-metric__scale* in
-   review-summary.css (shared with the summary panel — same classes,
-   consistent look). Two sliders flow side-by-side in the default 2-col
-   layout; they collapse to one column via the container query below 400px. */
+/* Scale fields render inline like the yes/no row: "Fit: [bar]". Label
+   on the left, scale visualization fills remaining row width. Slider
+   visuals come from .trustie-metric__scale* in review-summary.css
+   (shared with the summary panel — same classes, consistent look). */
 .trustie-review-card__custom-field--scale {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 4px;
+	align-items: center;
+	gap: 8px;
 }
 
 .trustie-review-card__custom-field--scale .trustie-review-card__field-value {
-	display: block;
-	width: 100%;
+	flex: 1;
+	min-width: 0;
+}
+
+/* Scale viz inside a card row — drop the inner padding so the bar
+   sits cleanly aligned with the label baseline. */
+.trustie-review-card__custom-field--scale .trustie-metric__scale {
+	padding: 0;
 }
 
 /* When the card itself is narrower than 400px, collapse to a single column. */
@@ -1565,9 +1574,10 @@ body.elementor-default .breakdown-fill {
    ========================================================================== */
 
 .trustie-form-wrapper {
-	max-width: 600px;
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
 	margin: 20px 0;
-	padding: 0 5%;
 }
 
 .trustie-form {
@@ -1628,6 +1638,155 @@ body.elementor-default .breakdown-fill {
 .trustie-form__field textarea {
 	min-height: 120px;
 	resize: vertical;
+}
+
+/* ==========================================================================
+   Frontend Radio & Checkbox — scoped to .trustie-review-form only.
+   Does NOT affect the admin form builder.
+   ========================================================================== */
+
+.trustie-review-form .trustie-radio-group,
+.trustie-review-form .trustie-checkbox-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.trustie-review-form .trustie-radio-label,
+.trustie-review-form .trustie-checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 14px;
+	background: var(--tracksies-color-surface, #fff);
+	border: 1px solid var(--tracksies-color-border, #ddd);
+	border-radius: var(--tracksies-radius-small, 6px);
+	cursor: pointer;
+	font-size: var(--tracksies-font-size-base, 14px);
+	color: var(--tracksies-color-text, #333);
+}
+
+.trustie-review-form .trustie-radio-label:hover,
+.trustie-review-form .trustie-checkbox-label:hover {
+	border-color: var(--tracksies-color-primary, #2563eb);
+}
+
+.trustie-review-form .trustie-radio-label input[type="radio"],
+.trustie-review-form .trustie-checkbox-label input[type="checkbox"] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 20px;
+	height: 20px;
+	aspect-ratio: 1 / 1;
+	flex-shrink: 0;
+	border: 2px solid var(--tracksies-color-border, #ccc);
+	background: var(--tracksies-color-surface, #fff);
+	cursor: pointer;
+	margin: 0;
+	padding: 0;
+}
+
+.trustie-review-form .trustie-radio-label input[type="radio"] {
+	border-radius: 50%;
+}
+
+.trustie-review-form .trustie-checkbox-label input[type="checkbox"] {
+	border-radius: var(--tracksies-radius-small, 4px);
+}
+
+.trustie-review-form .trustie-radio-label input[type="radio"]:checked,
+.trustie-review-form .trustie-checkbox-label input[type="checkbox"]:checked {
+	border-color: var(--tracksies-rating-star-color, var(--tracksies-color-primary, #2563eb));
+	background: var(--tracksies-rating-star-color, var(--tracksies-color-primary, #2563eb));
+	box-shadow: inset 0 0 0 3px var(--tracksies-color-surface, #fff);
+}
+
+.trustie-review-form .trustie-radio-label input[type="radio"]:focus-visible,
+.trustie-review-form .trustie-checkbox-label input[type="checkbox"]:focus-visible {
+	outline: 2px solid var(--tracksies-color-primary, #2563eb);
+	outline-offset: 2px;
+}
+
+/* Button Group Layout — horizontal segmented row */
+.trustie-review-form .trustie-radio-group.trustie-button-group,
+.trustie-review-form .trustie-checkbox-group.trustie-button-group {
+	display: flex !important;
+	flex-direction: row;
+	gap: 0;
+	border: 1px solid var(--tracksies-color-border, #e0e0e0);
+	border-radius: var(--tracksies-radius-small, 6px);
+	overflow: hidden;
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label,
+.trustie-review-form .trustie-button-group .trustie-checkbox-label {
+	flex: 1;
+	min-width: 0;
+	border: none;
+	border-radius: 0;
+	margin: 0;
+	border-right: 1px solid var(--tracksies-color-border, #e0e0e0);
+	padding: 12px 8px;
+	justify-content: center;
+	text-align: center;
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label:last-child,
+.trustie-review-form .trustie-button-group .trustie-checkbox-label:last-child {
+	border-right: none;
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label:nth-child(odd),
+.trustie-review-form .trustie-button-group .trustie-checkbox-label:nth-child(odd) {
+	background: var(--tracksies-color-background, #f8f9fa);
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label:nth-child(even),
+.trustie-review-form .trustie-button-group .trustie-checkbox-label:nth-child(even) {
+	background: var(--tracksies-color-surface, #fff);
+}
+
+.trustie-review-form .trustie-button-group input[type="radio"],
+.trustie-review-form .trustie-button-group input[type="checkbox"] {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+	width: 0;
+	height: 0;
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label:has(input:checked),
+.trustie-review-form .trustie-button-group .trustie-checkbox-label:has(input:checked) {
+	background: var(--tracksies-rating-star-color, var(--tracksies-color-primary, #2563eb)) !important;
+	color: #fff;
+	font-weight: 600;
+}
+
+.trustie-review-form .trustie-button-group .trustie-radio-label:hover,
+.trustie-review-form .trustie-button-group .trustie-checkbox-label:hover {
+	background: color-mix(in srgb, var(--tracksies-rating-star-color, var(--tracksies-color-primary, #2563eb)) 15%, var(--tracksies-color-surface, #fff)) !important;
+}
+
+.trustie-review-form .trustie-button-group input:focus-visible + span {
+	outline: 2px solid var(--tracksies-color-primary, #2563eb);
+	outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+	.trustie-review-form .trustie-button-group {
+		flex-direction: column;
+	}
+
+	.trustie-review-form .trustie-button-group .trustie-radio-label,
+	.trustie-review-form .trustie-button-group .trustie-checkbox-label {
+		border-right: none;
+		border-bottom: 1px solid var(--tracksies-color-border, #e0e0e0);
+	}
+
+	.trustie-review-form .trustie-button-group .trustie-radio-label:last-child,
+	.trustie-review-form .trustie-button-group .trustie-checkbox-label:last-child {
+		border-bottom: none;
+	}
 }
 
 /* Star Rating Input */
@@ -1809,7 +1968,13 @@ body.elementor-default .breakdown-fill {
    ========================================================================== */
 
 .trustie-review-form {
+	width: 100%;
 	margin: 20px 0;
+}
+
+/* Q&A wrapper — go full width too, matching the form behaviour. */
+.tracksies-qa {
+	width: 100%;
 }
 
 .trustie-review-form form {
@@ -1833,6 +1998,10 @@ body.elementor-default .breakdown-fill {
 	font-weight: 500;
 	font-size: 14px;
 	color: var(--tracksies-color-text, #333);
+	/* Heading var first, then body, then Bricks/global, then inherit.
+	   Mirrors .trustie-review-card__title so the form question reads as
+	   a card title — the user's mental model when filling the form. */
+	font-family: var(--tracksies-font-heading, var(--tracksies-font-body, var(--bricks-body-font-family, var(--global-body-font-family, inherit))));
 }
 
 .trustie-form-field label .required {
@@ -1849,7 +2018,8 @@ body.elementor-default .breakdown-fill {
 	border: 1px solid var(--tracksies-color-border, #ddd);
 	border-radius: var(--tracksies-radius-small, 6px);
 	font-size: 14px;
-	font-family: inherit;
+	/* Body var, then Bricks/global, then inherit — matches review card body. */
+	font-family: var(--tracksies-font-body, var(--bricks-body-font-family, var(--global-body-font-family, inherit)));
 	color: var(--tracksies-color-text, #333);
 	background: var(--tracksies-color-surface, #fff);
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1917,6 +2087,9 @@ body.elementor-default .breakdown-fill {
 }
 
 /* Scale Slider (1-10) */
+/* Form-side scale slider — same star-empty track + star-full marker
+   visual language as the aggregate scale on the summary tile, so the
+   submission form and the resulting display read as one component. */
 .trustie-scale-slider {
 	position: relative;
 	padding: 8px 0 0;
@@ -1926,13 +2099,13 @@ body.elementor-default .breakdown-fill {
 	-webkit-appearance: none;
 	appearance: none;
 	width: 100%;
-	height: 6px;
-	background: var(--tracksies-color-border, #ccc);
-	border-radius: 3px;
+	height: 8px;
+	background: var(--tracksies-rating-star-empty, #E0E0E0);
+	border-radius: var(--tracksies-radius-pill, 999px);
 	outline: none;
 	cursor: pointer;
 	margin: 0;
-	padding: 8px 0;
+	padding: 0;
 	position: relative;
 	z-index: 2;
 }
@@ -1940,53 +2113,47 @@ body.elementor-default .breakdown-fill {
 .trustie-scale-range::-webkit-slider-thumb {
 	-webkit-appearance: none;
 	appearance: none;
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	background: var(--tracksies-color-text, #333);
+	width: 8px;
+	height: 16px;
+	border-radius: var(--tracksies-radius-small, 2px);
+	background: var(--tracksies-rating-star-color, #FFB800);
 	cursor: pointer;
 	border: none;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 	position: relative;
 	z-index: 2;
 }
 
 .trustie-scale-range::-moz-range-thumb {
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	background: var(--tracksies-color-text, #333);
+	width: 8px;
+	height: 16px;
+	border-radius: var(--tracksies-radius-small, 2px);
+	background: var(--tracksies-rating-star-color, #FFB800);
 	cursor: pointer;
 	border: none;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 	position: relative;
 	z-index: 2;
 }
 
 .trustie-scale-range:focus-visible::-webkit-slider-thumb {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #1d1d1b);
 	outline-offset: 2px;
 }
 
 .trustie-scale-range:focus-visible::-moz-range-thumb {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
+	outline: 2px solid var(--tracksies-color-primary, #1d1d1b);
 	outline-offset: 2px;
 }
 
+/* Ticks overlay — three subtle reference marks at quarter positions.
+   Hidden by default; only show if you want them — uncomment in theme. */
 .trustie-scale-ticks {
-	display: flex;
-	justify-content: space-between;
-	position: relative;
-	top: -13px;
-	pointer-events: none;
-	padding: 0 8px;
+	display: none;
 }
 
 .trustie-scale-tick {
-	width: 6px;
+	width: 2px;
 	height: 6px;
-	border-radius: 50%;
-	background: var(--tracksies-color-border, #ccc);
+	background: var(--tracksies-rating-star-empty, #c3c4c7);
 }
 
 /* Scale Labels */
@@ -2975,6 +3142,27 @@ body.elementor-default .breakdown-fill {
 	color: var(--tracksies-color-text-light, #6b7280);
 }
 
+/* ==========================================================================
+   Reviewer Demographics (card author info)
+   ========================================================================== */
+
+.trustie-review-card__demographics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	margin-top: 2px;
+}
+
+.trustie-review-card__demographic {
+	font-size: 12px;
+	color: var(--tracksies-color-text-light, #6b7280);
+}
+
+.trustie-review-card__demographic-label {
+	font-weight: 600;
+	color: var(--tracksies-color-text, #1f2937);
+}
+
 /* Responsive */
 @media (max-width: 768px) {
 	.trustie-reviews-page__summary {
@@ -3053,4 +3241,644 @@ body.elementor-default .breakdown-fill {
 	color: var(--tracksies-color-text-light, #888) !important;
 	font-size: 12px !important;
 	margin-bottom: 0 !important;
+}
+
+/* ==========================================================================
+   Review Filter Bar
+   ========================================================================== */
+
+/* Collapsible toggle wrapper */
+.trustie-reviews-filters-toggle {
+	margin-bottom: 1rem;
+	border: none;
+}
+
+.trustie-reviews-filters-toggle[open] > .trustie-reviews-filters {
+	margin-top: 0.5rem;
+}
+
+/* Summary row — styled as a clickable button-like row */
+.trustie-reviews-filters-summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	cursor: pointer;
+	padding: 0.5rem 1rem;
+	background: var(--tracksies-color-surface, #f9f9f9);
+	border: 1px solid var(--tracksies-color-border, #ddd);
+	border-radius: var(--tracksies-radius-small, 3px);
+	font-size: 1rem;
+	font-weight: 600;
+	color: var(--tracksies-color-text, #333);
+	list-style: none;
+	user-select: none;
+}
+
+.trustie-reviews-filters-summary::-webkit-details-marker {
+	display: none;
+}
+
+.trustie-reviews-filters-summary:hover {
+	border-color: var(--tracksies-color-primary, #0073aa);
+	background: var(--tracksies-color-background, #fff);
+}
+
+/* Active-filter count badge on the summary */
+.trustie-reviews-filters-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.35rem;
+	background: var(--tracksies-color-primary, #0073aa);
+	color: #fff;
+	border-radius: 9999px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+/* Filter pills row — shown when <details> is open */
+.trustie-reviews-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	padding: 0.75rem;
+	background: var(--tracksies-color-surface, #f9f9f9);
+	border-radius: var(--tracksies-radius-medium, 4px);
+}
+
+.trustie-reviews-filters .trustie-filter-label {
+	font-weight: 600;
+	margin-right: 0.5rem;
+}
+
+.trustie-reviews-filters .trustie-filter-btn {
+	display: inline-block;
+	padding: 0.6rem 1rem;
+	background: var(--tracksies-color-background, #fff);
+	border: 1px solid var(--tracksies-color-border, #ddd);
+	border-radius: var(--tracksies-radius-small, 3px);
+	color: var(--tracksies-color-text, #333);
+	text-decoration: none;
+	font-size: 1rem;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+/* Star characters inside rating filter buttons */
+.trustie-reviews-filters .trustie-filter-btn--stars {
+	font-size: 1.1rem;
+}
+
+.trustie-reviews-filters .trustie-filter-btn:hover {
+	background: var(--tracksies-color-surface, #f0f0f0);
+	border-color: var(--tracksies-color-primary, #0073aa);
+}
+
+.trustie-reviews-filters .trustie-filter-btn.is-active {
+	background: var(--tracksies-color-primary, #0073aa);
+	border-color: var(--tracksies-color-primary, #0073aa);
+	color: #fff;
+}
+
+/* "Clear filters" link under the empty-state message */
+.trustie-no-reviews-clear {
+	margin-top: 0.5rem;
+	font-size: 0.9rem;
+}
+
+.trustie-no-reviews-clear a {
+	color: var(--tracksies-color-primary, #0073aa);
+	text-decoration: underline;
+}
+
+/* ==========================================================================
+   Centered reviews action row (Filters + Write a Review buttons)
+   ========================================================================== */
+
+.trustie-reviews-actions {
+	display: flex;
+	justify-content: center;
+	gap: 1rem;
+	flex-wrap: wrap;
+	margin: 2rem 0;
+}
+
+.trustie-reviews-action-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.75rem 1.5rem;
+	background: var(--tracksies-color-text, #1a1a1a);
+	color: var(--tracksies-color-background, #fff);
+	border: none;
+	border-radius: var(--tracksies-radius-large, 999px);
+	font-size: 1.2rem;
+	font-weight: 500;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.trustie-reviews-action-btn:hover {
+	color: var(--tracksies-color-background, #fff);
+	text-decoration: none;
+}
+
+.trustie-reviews-action-btn .trustie-filters-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.25rem;
+	height: 1.25rem;
+	padding: 0 0.4rem;
+	background: var(--tracksies-color-primary, #0073aa);
+	color: #fff;
+	border-radius: var(--tracksies-radius-large, 999px);
+	font-size: 0.75rem;
+	font-weight: 700;
+	margin-left: 0.25rem;
+}
+
+/* Sort dropdown sits in the toolbar alongside the Filters / Write-a-Review
+   buttons. Surface-tinted pill so it reads as a control without competing
+   with the primary actions. */
+.trustie-reviews-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.75rem 1.5rem;
+	background: var(--tracksies-color-surface, #f9f9f9);
+	border: 1px solid var(--tracksies-color-border, #e0e0e0);
+	border-radius: var(--tracksies-radius-large, 999px);
+	font-size: 1.2rem;
+	color: var(--tracksies-color-text, #1a1a1a);
+}
+
+.trustie-reviews-sort i {
+	color: var(--tracksies-color-text-light, #666);
+}
+
+.trustie-reviews-sort-select {
+	border: 0;
+	background: transparent;
+	font: inherit;
+	color: inherit;
+	padding: 0;
+	cursor: pointer;
+	outline: none;
+}
+
+.trustie-reviews-sort-select:focus-visible {
+	outline: 2px solid var(--tracksies-color-primary, #1d1d1b);
+	outline-offset: 2px;
+}
+
+/* Filter panel — hidden by default, shown when toggle is active */
+.trustie-filters-panel {
+	margin-bottom: 1.5rem;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.trustie-filters-panel[hidden] {
+	display: none;
+}
+
+/* Clear-all row at the bottom of the panel — separator with a more
+   muted button so it visually reads as a reset, not another filter. */
+.trustie-reviews-filters--clear {
+	background: transparent !important;
+	padding: 4px 0 0 !important;
+}
+.trustie-reviews-filters--clear .trustie-filter-btn--clear {
+	background: transparent;
+	border: 1px dashed var(--tracksies-color-border, #c3c4c7);
+	color: var(--tracksies-color-text-light, #666);
+	font-size: 0.85rem;
+	padding: 0.4rem 0.8rem;
+}
+
+/* ==========================================================================
+   Stacked card layout — tightened hierarchy
+   ========================================================================== */
+
+/* Top row: stars (left) + source icon (right) */
+.trustie-review-card__top-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+}
+
+.trustie-review-card__top-row .trustie-review-card__source-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--tracksies-color-text-light, #757575);
+	font-size: 1rem;
+}
+
+.trustie-review-card__top-row .trustie-review-card__source-icon i {
+	font-size: 1rem;
+}
+
+/* Header (stars only) — no bottom margin when nested in top-row */
+.trustie-review-card__header {
+	margin-bottom: 0;
+}
+
+/* Backwards-compat: header outside top-row (older markup) keeps spacing.
+   16px so stars→title gap visually matches title→content gap (also 16px). */
+.trustie-review-card > .trustie-review-card__header {
+	margin-bottom: 16px;
+}
+
+/* Media block — photos below content in stacked layout. Reuses __image sizing. */
+.trustie-review-card__media {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-top: 12px;
+	margin-bottom: 12px;
+}
+
+/* Featured badge — appears below the header row */
+.trustie-review-card__featured-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--tracksies-color-review-verified, var(--tracksies-color-primary, #00a32a));
+	background: color-mix(in srgb, var(--tracksies-color-review-verified, var(--tracksies-color-primary, #00a32a)) 10%, transparent);
+	padding: 3px 8px;
+	border-radius: var(--tracksies-radius-small, 4px);
+	margin-bottom: 8px;
+}
+
+/* Body wraps title + content + non-demographic custom fields */
+.trustie-review-card__body {
+	margin-bottom: 12px;
+}
+
+/* Title stands out a bit more */
+.trustie-review-card .trustie-review-card__title {
+	font-size: var(--tracksies-font-size-large, 1rem);
+	font-weight: 700;
+	margin: 0 0 16px 0;
+	line-height: 1.3;
+	/* Force inherit from the card so the family matches the body text
+	   instead of falling back to a heading-var lookup that often resolves
+	   to a different font (or the wrong system fallback) under Bricks
+	   templates. The size + weight already make it stand out as a heading. */
+	font-family: inherit;
+}
+
+/* Content — constrain line-height for readability */
+.trustie-review-card .trustie-review-card__content {
+	line-height: 1.65;
+	margin-bottom: 12px;
+}
+
+/* Meta (author row) sits below body — spacing only, no border */
+.trustie-review-card__meta {
+	margin-bottom: 0;
+}
+
+/* Author line — name + verified badge side by side */
+.trustie-review-card__author-line {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+/* Verified badge within author line — auto width, never stretched */
+.trustie-review-card__author-line .trustie-review-card__verified {
+	width: auto;
+	flex: 0 0 auto;
+	align-self: flex-start;
+}
+
+/* Author name — slightly bolder for hierarchy */
+.trustie-review-card .trustie-review-card__author {
+	font-weight: 600;
+}
+
+/* Footer: date (left) + voting hooks (right) on one flex row, with the
+   border-top providing the visual divider between body and footer.
+   Voting block resets its own border/margin when nested here (see trusties.css). */
+.trustie-review-card__footer {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--tracksies-color-border, #e0e0e0);
+	font-size: var(--tracksies-font-size-base, 16px);
+	color: var(--tracksies-color-text-light, #888);
+}
+
+.trustie-review-card__footer-date {
+	color: var(--tracksies-color-text-light, #757575);
+	font-size: var(--tracksies-font-size-base, 16px);
+	font-style: italic;
+}
+
+/* Inline date placement (testimonials, Google reviews) — sits between
+   content and the avatar/name block, left-aligned, same italic style
+   as the footer date so the surface stays visually consistent. */
+.trustie-review-card__inline-date {
+	margin-bottom: 16px;
+}
+
+.trustie-review-card__footer-helpful {
+	margin-left: auto; /* pins right when date is absent */
+	font-size: 1rem; /* explicitly match footer-date */
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.trustie-review-card__helpful-prompt {
+	color: var(--tracksies-color-text-light, #888);
+}
+
+.trustie-review-card__helpful-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.25rem 0.6rem;
+	background: none;
+	border: 1px solid var(--tracksies-color-border, #ddd);
+	border-radius: var(--tracksies-radius-small, 4px);
+	color: var(--tracksies-color-text-light, #888);
+	font-size: 1rem;
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.has-hover .trustie-review-card__helpful-btn:hover,
+.trustie-review-card__helpful-btn:hover {
+	background: var(--tracksies-color-background, #f5f5f5);
+	border-color: var(--tracksies-color-primary, #3E7CB1);
+	color: var(--tracksies-color-text, #333);
+}
+
+.trustie-review-card__helpful-count {
+	font-size: 0.875em;
+	color: var(--tracksies-color-text-light, #aaa);
+}
+
+/* Date is now rendered in the footer, not the top-row — rule retained for cache safety */
+.trustie-review-card__demographics-date {
+	display: none;
+}
+
+/* Custom fields — visually closer to the author block, not the content */
+.trustie-review-card__body .trustie-review-card__custom-fields {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+/* Field labels — slightly muted */
+.trustie-review-card .trustie-review-card__field-label {
+	color: var(--tracksies-color-text-light, #888);
+	font-size: 0.875em;
+}
+
+/* Field values — normal weight */
+.trustie-review-card .trustie-review-card__field-value {
+	font-size: 0.875em;
+}
+
+/* Demographics toggle — <details> wrapping demographic fields below author block */
+.trustie-review-card__demographics {
+	margin-top: 0.5rem;
+}
+
+.trustie-review-card__demographics-summary {
+	display: flex !important; /* Override browser default display: list-item on <summary> */
+	justify-content: flex-end;
+	align-items: center;
+	width: 100%; /* Ensure full-width so justify-content works */
+	padding: 0.5rem 0;
+	margin: 0;
+	border-radius: var(--tracksies-radius-small, 4px);
+	cursor: pointer;
+	color: var(--tracksies-color-text-light, #888);
+	list-style: none; /* Hide default disclosure triangle */
+	user-select: none;
+	transition: background 0.15s ease, color 0.15s ease;
+}
+
+.has-hover .trustie-review-card__demographics-summary:hover,
+.trustie-review-card__demographics-summary:hover {
+	background: var(--tracksies-color-background, #f5f5f5);
+	color: var(--tracksies-color-text, #333);
+}
+
+/* Hide the default marker in WebKit/Blink */
+.trustie-review-card__demographics-summary::-webkit-details-marker {
+	display: none;
+}
+
+.trustie-review-card__demographics-chevron {
+	font-size: 1.1rem;
+	transition: transform 0.2s ease;
+	color: var(--tracksies-color-text-light, #888);
+}
+
+.trustie-review-card__demographics[open] .trustie-review-card__demographics-chevron {
+	transform: rotate(180deg);
+}
+
+.trustie-review-card__demographics-body {
+	padding: 4px 0 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 0.875em;
+}
+
+/* ==========================================================================
+   Split card layout — 3-column horizontal
+   ========================================================================== */
+
+.trustie-review-card--split {
+	display: grid;
+	grid-template-columns: 1fr 3fr;
+	grid-template-areas:
+		"meta    body"
+		"product product";
+	gap: 1.5rem;
+	align-items: start;
+}
+
+/* When photos are present, add a third column for the photo thumbnails. */
+.trustie-review-card--split.trustie-review-card--has-photos {
+	grid-template-columns: 1fr 2fr 1fr;
+	grid-template-areas:
+		"meta    body    photos"
+		"product product product";
+}
+
+/* Column 1 */
+.trustie-review-card__split-meta {
+	grid-area: meta;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+/* Column 2 */
+.trustie-review-card__split-body {
+	grid-area: body;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.trustie-review-card__split-body .trustie-review-card__header {
+	margin-bottom: 0;
+}
+
+.trustie-review-card__split-body .trustie-review-card__content {
+	margin-bottom: 0;
+}
+
+/* Column 3 — photo thumbs */
+.trustie-review-card__split-photos {
+	grid-area: photos;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 0.4rem;
+	align-content: start;
+}
+
+.trustie-review-card__split-photos .trustie-review-card__image {
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+}
+
+/* Product row spans full width below all columns */
+.trustie-review-card--split .trustie-review-card__product--full-span {
+	grid-area: product;
+}
+
+/* Author block — stacked: name, verified, date */
+.trustie-review-card__author-block {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+}
+
+.trustie-review-card__author-block .trustie-review-card__author {
+	font-weight: 700;
+	color: var(--tracksies-color-text, #333);
+	font-size: var(--tracksies-font-size-base, 0.9375rem);
+}
+
+/* Verified badge inside the column-direction author block shrinks to its content width */
+.trustie-review-card__author-block .trustie-review-card__verified {
+	align-self: flex-start;
+}
+
+/* High-specificity rule: verified badge in split col 1 never stretches */
+.trustie-review-card--split .trustie-review-card__split-meta .trustie-review-card__verified {
+	display: inline-flex;
+	width: auto;
+	flex: 0 0 auto;
+	max-width: max-content;
+	align-self: flex-start;
+}
+
+.trustie-review-card__author-block .trustie-review-card__date {
+	font-size: var(--tracksies-font-size-small, 0.8rem);
+	color: var(--tracksies-color-text-light, #888);
+}
+
+/* Demographic fields in col 1 — tighter, smaller */
+.trustie-review-card__demographic-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 0.85em;
+}
+
+.trustie-review-card__demographic-fields .trustie-review-card__custom-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px;
+}
+
+.trustie-review-card__demographic-fields .trustie-review-card__field-label {
+	color: var(--tracksies-color-text-light, #888);
+	font-weight: 500;
+}
+
+.trustie-review-card__demographic-fields .trustie-review-card__field-value {
+	color: var(--tracksies-color-text, #333);
+}
+
+/* Non-demographic custom fields in col 2 inherit existing grid styles */
+.trustie-review-card__split-body .trustie-review-card__custom-fields {
+	margin-top: 0.25rem;
+	margin-bottom: 0;
+}
+
+/* Top row in split col 2: stars left, date right */
+.trustie-review-card__split-top-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+}
+
+/* Date — top-right of col 2, same row as stars.
+ * Use em (body-relative) not rem (root-relative) so the date scales with the
+ * card's inherited font-size. Themes that shrink html font-size (e.g. 62.5%
+ * base tricks) cause 1rem to render tiny; em is immune to that. */
+.trustie-review-card--split .trustie-review-card__split-date {
+	font-size: 0.875em;
+	color: var(--tracksies-color-text-light, #757575);
+	white-space: nowrap;
+}
+
+/* Helpful — bottom of col 2, right-aligned with a subtle divider above */
+.trustie-review-card__split-helpful {
+	margin-top: 1.5rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--tracksies-color-border, #eee);
+	display: flex;
+	justify-content: flex-end;
+	color: var(--tracksies-color-text-light, #888);
+	font-size: 1rem;
+}
+
+/* Collapse to a single column below 700px */
+@media (max-width: 700px) {
+	.trustie-review-card--split,
+	.trustie-review-card--split.trustie-review-card--has-photos {
+		grid-template-columns: 1fr;
+		grid-template-areas:
+			"body"
+			"meta"
+			"photos"
+			"product";
+	}
+
+	.trustie-review-card__split-photos {
+		grid-template-columns: repeat(4, 1fr);
+	}
 }

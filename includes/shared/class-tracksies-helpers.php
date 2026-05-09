@@ -289,10 +289,10 @@ class Tracksies_Helpers {
 	 */
 	public static function get_status_label( $status ) {
 		$labels = array(
-			'active'  => __( 'Active', 'trustie' ),
-			'vip'     => __( 'VIP', 'trustie' ),
-			'caution' => __( 'Caution', 'trustie' ),
-			'banned'  => __( 'Do Not Serve', 'trustie' ),
+			'active'  => __( 'Active', 'tracksies' ),
+			'vip'     => __( 'VIP', 'tracksies' ),
+			'caution' => __( 'Caution', 'tracksies' ),
+			'banned'  => __( 'Do Not Serve', 'tracksies' ),
 		);
 		return $labels[ $status ] ?? ucfirst( str_replace( '_', ' ', $status ) );
 	}

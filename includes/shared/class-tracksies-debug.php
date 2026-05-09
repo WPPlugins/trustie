@@ -439,7 +439,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
 			$plugins['woo'] = array(
-				'label' => __( 'Tracksies HQ', 'trustie' ),
+				'label' => __( 'Tracksies HQ', 'tracksies' ),
 				'icon'  => 'fa-cart-shopping',
 				'color' => '#3E7CB1',
 			);
@@ -447,7 +447,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRUSTIE_PRO_VERSION' ) || defined( 'TRUSTIE_VERSION' ) ) {
 			$plugins['trustie'] = array(
-				'label' => __( 'Trustie', 'trustie' ),
+				'label' => __( 'Trustie', 'tracksies' ),
 				'icon'  => 'fa-star',
 				'color' => '#F4AF30',
 			);
@@ -455,7 +455,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
 			$plugins['packsie'] = array(
-				'label' => __( 'Packsie', 'trustie' ),
+				'label' => __( 'Packsie', 'tracksies' ),
 				'icon'  => 'fa-gift',
 				'color' => '#deb6d8',
 			);
@@ -463,7 +463,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
 			$plugins['squizzie'] = array(
-				'label' => __( 'Squizzie', 'trustie' ),
+				'label' => __( 'Squizzie', 'tracksies' ),
 				'icon'  => 'fa-chart-pie',
 				'color' => '#BB528A',
 			);
@@ -471,7 +471,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRACKSIES_PIPESIE_VERSION' ) ) {
 			$plugins['pipesie'] = array(
-				'label' => __( 'Pipesie', 'trustie' ),
+				'label' => __( 'Pipesie', 'tracksies' ),
 				'icon'  => 'fa-flag',
 				'color' => '#7EB77F',
 			);
@@ -479,7 +479,7 @@ class Tracksies_Debug {
 
 		if ( defined( 'TRACKSIES_PERKIE_VERSION' ) ) {
 			$plugins['perkie'] = array(
-				'label' => __( 'Perkie', 'trustie' ),
+				'label' => __( 'Perkie', 'tracksies' ),
 				'icon'  => 'fa-heart',
 				'color' => '#E7722F',
 			);

@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.19
+Stable tag: 1.1.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -238,6 +238,15 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.20 =
+* Improvement: Review request emails are now ~75% smaller — Font Awesome CSS no longer inlined into emails (Gmail and Outlook strip it anyway). Better deliverability, smaller log entries, faster sends.
+* Improvement: Review request Sent list improved and count updated.
+* Improvement: Sent tab no longer caps at 20 rows — shows all sends within the new 30-day retention window.
+* Improvement: Reviews action bar styling normalized — consistent button sizing and no rogue hover states.
+* New: Persistent review-request log table records every email sent, surviving the 30-day order metadata cleanup so reports can answer "how many requests sent in month M" for any past month.
+* New: Daily cleanup cron purges review-request order metadata after 30 days (configurable via `trustie_review_request_retention_days` filter). Keeps the queue UI tidy without affecting the persistent log or actual reviews.
+* Maintenance: Legacy ghost crons left over from the tracksies-woo plugin split now cleaned up on activation.
 
 = 1.1.19 =
 * Update: Readme description refreshed for clearer wp.org positioning.

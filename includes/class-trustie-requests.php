@@ -23,6 +23,12 @@ if ( class_exists( 'Trustie_Requests' ) ) {
 class Trustie_Requests {
 
 	/**
+	 * Schema version for the review-request log table. Bump when columns
+	 * change so maybe_upgrade() runs the migration.
+	 */
+	const LOG_DB_VERSION = '1.0.0';
+
+	/**
 	 * Singleton instance.
 	 *
 	 * @var Trustie_Requests
@@ -61,10 +67,16 @@ class Trustie_Requests {
 			return;
 		}
 
+		// Run schema migrations on each admin pageload — Appsero/webhook
+		// deploys never re-fire the activation hook, so feedback_git_deploy_bypasses_activation_hook
+		// in auto-memory says hook upgrades to admin_init for new schema to land.
+		add_action( 'admin_init', array( $this, 'maybe_upgrade' ) );
+
 		// Schedule cron job for product review requests.
 		// This is THE email system - used by both Free and Pro for seamless up/downgrade.
 		add_action( 'init', array( $this, 'schedule_cron' ) );
 		add_action( 'trustie_send_requests', array( $this, 'process_review_requests' ) );
+		add_action( 'trustie_cleanup_review_requests', array( $this, 'run_cleanup' ) );
 
 		// Track order for review request scheduling. Listening on the generic
 		// woocommerce_order_status_changed hook with a whitelist of statuses
@@ -737,12 +749,88 @@ class Trustie_Requests {
 	}
 
 	/**
+	 * Run schema migrations if the stored version is behind LOG_DB_VERSION.
+	 *
+	 * Hooked to admin_init so Appsero / webhook deploys pick up new schema
+	 * without needing the activation hook to fire (deploys bypass it).
+	 * Idempotent — dbDelta only ALTERs when the schema differs.
+	 */
+	public function maybe_upgrade() {
+		$installed = get_option( 'trustie_requests_log_db_version', '0' );
+		if ( version_compare( $installed, self::LOG_DB_VERSION, '>=' ) ) {
+			return;
+		}
+
+		self::create_request_log_table();
+		update_option( 'trustie_requests_log_db_version', self::LOG_DB_VERSION, false );
+	}
+
+	/**
+	 * Create / upgrade the review-request log table.
+	 *
+	 * One row per review-request email actually sent. Survives the 30-day
+	 * cleanup of order meta because Squizzie reports need a long-tail
+	 * record of "we sent N requests in month M". Per-row insert cost is
+	 * negligible (~50 bytes per send).
+	 */
+	private static function create_request_log_table() {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$table_name      = $wpdb->prefix . 'tracksies_review_requests_log';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		$sql = "CREATE TABLE {$table_name} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			order_id bigint(20) unsigned NOT NULL,
+			customer_email varchar(254) NOT NULL,
+			step tinyint(3) unsigned NOT NULL DEFAULT 1,
+			sent_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_sent_at (sent_at),
+			KEY idx_customer_email (customer_email),
+			KEY idx_order_id (order_id)
+		) {$charset_collate};";
+
+		dbDelta( $sql );
+	}
+
+	/**
 	 * Schedule cron job.
 	 */
 	public function schedule_cron() {
+		// One-time cleanup of legacy hooks from the old monolithic tracksies-woo
+		// plugin (split into HQ / Trustie / etc.). The new code listens on
+		// `trustie_send_requests`; without this, the old `tracksies_send_review_*`
+		// hooks fire hourly forever with no listener.
+		if ( '1' !== get_option( 'trustie_legacy_crons_cleaned', '0' ) ) {
+			wp_clear_scheduled_hook( 'tracksies_send_review_requests' );
+			wp_clear_scheduled_hook( 'tracksies_send_review_reminders' );
+			update_option( 'trustie_legacy_crons_cleaned', '1', false );
+		}
+
 		if ( ! wp_next_scheduled( 'trustie_send_requests' ) ) {
 			wp_schedule_event( time(), 'hourly', 'trustie_send_requests' );
 		}
+
+		// Daily cleanup of expired order meta — keeps the Sent tab tidy.
+		// The log table is NOT touched by cleanup; it persists for Squizzie
+		// reporting independent of order-level retention.
+		if ( ! wp_next_scheduled( 'trustie_cleanup_review_requests' ) ) {
+			wp_schedule_event( time(), 'daily', 'trustie_cleanup_review_requests' );
+		}
+	}
+
+	/**
+	 * Cron handler — wraps cleanup_old_records() with the configured retention.
+	 *
+	 * Filter trustie_review_request_retention_days lets installs override the
+	 * 30-day default without touching code.
+	 */
+	public function run_cleanup() {
+		$days = (int) apply_filters( 'trustie_review_request_retention_days', 30 );
+		$this->cleanup_old_records( $days );
 	}
 
 	/**
@@ -752,6 +840,10 @@ class Trustie_Requests {
 		$timestamp = wp_next_scheduled( 'trustie_send_requests' );
 		if ( $timestamp ) {
 			wp_unschedule_event( $timestamp, 'trustie_send_requests' );
+		}
+		$cleanup_ts = wp_next_scheduled( 'trustie_cleanup_review_requests' );
+		if ( $cleanup_ts ) {
+			wp_unschedule_event( $cleanup_ts, 'trustie_cleanup_review_requests' );
 		}
 	}
 
@@ -851,6 +943,22 @@ class Trustie_Requests {
 			}
 
 			++$sent_count;
+
+			// Persistent log row — survives the 30-day cleanup of order meta
+			// so Squizzie reports can answer "how many requests sent in
+			// month M" for any month, not just the last 30 days.
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Single insert into plugin-owned table; no cache to invalidate.
+			$wpdb->insert(
+				$wpdb->prefix . 'tracksies_review_requests_log',
+				array(
+					'order_id'       => $order->get_id(),
+					'customer_email' => $email,
+					'step'           => $current_step,
+					'sent_at'        => $now,
+				),
+				array( '%d', '%s', '%d', '%s' )
+			);
 
 			// Record this email was sent.
 			$order->update_meta_data( '_trustie_review_request_step_' . $current_step . '_sent', $now );
@@ -1378,12 +1486,17 @@ class Trustie_Requests {
 				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})"
 			);
 
+			// "Sent" matches the queue UI's Sent tab — count orders that
+			// have actually had at least one review-request email fire (i.e.
+			// _trustie_review_request_sent_at is populated). This includes
+			// mid-sequence orders that have had email 1 of N sent. Was
+			// previously gated on _trustie_review_request_sent='1', which
+			// only flips on whole-sequence completion and so under-counted.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix and status list is built from a hardcoded whitelist via esc_sql.
 			$sent = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$orders_table} o
-				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent' AND m.meta_value = '1'
-				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})
-				AND NOT EXISTS (SELECT 1 FROM {$meta_table} m2 WHERE m2.order_id = o.id AND m2.meta_key = '_trustie_review_request_cancelled')"
+				INNER JOIN {$meta_table} m ON m.order_id = o.id AND m.meta_key = '_trustie_review_request_sent_at' AND m.meta_value <> ''
+				WHERE o.type = 'shop_order' AND o.status IN ({$status_in_list})"
 			);
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Admin-only stats, table names use $wpdb->prefix and status list is built from a hardcoded whitelist via esc_sql.
@@ -1401,12 +1514,14 @@ class Trustie_Requests {
 				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})"
 			);
 
+			// "Sent" — see HPOS branch above for why this is gated on
+			// _trustie_review_request_sent_at populated rather than the
+			// sequence-complete flag.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Admin-only stats; status list is built from a hardcoded whitelist via esc_sql.
 			$sent = (int) $wpdb->get_var(
 				"SELECT COUNT(*) FROM {$wpdb->posts} p
-				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent' AND pm.meta_value = '1'
-				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})
-				AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} pm2 WHERE pm2.post_id = p.ID AND pm2.meta_key = '_trustie_review_request_cancelled')"
+				INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_trustie_review_request_sent_at' AND pm.meta_value <> ''
+				WHERE p.post_type = 'shop_order' AND p.post_status IN ({$status_in_list})"
 			);
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Admin-only stats; status list is built from a hardcoded whitelist via esc_sql.
@@ -1492,26 +1607,52 @@ class Trustie_Requests {
 			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
 		);
 
+		// "Sent" = at least one review-request email actually went out for
+		// this order. Was previously gated on _trustie_review_request_sent='1',
+		// but that meta only flips when the WHOLE multi-step sequence
+		// completes (or the order is opted-out / already-reviewed before any
+		// send). Mid-sequence orders had email 1 of N sent but stayed
+		// invisible here. _trustie_review_request_sent_at is set on every
+		// successful send (process_review_requests :867) and never cleared,
+		// so EXISTS is the accurate gate.
 		$orders = wc_get_orders( array(
-			'limit'        => $limit,
-			'offset'       => $offset,
-			'status'       => $queue_statuses,
+			'limit'      => $limit,
+			'offset'     => $offset,
+			'status'     => $queue_statuses,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
-			'meta_key'     => '_trustie_review_request_sent',
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
-			'meta_value'   => '1',
-			'meta_compare' => '=',
-			'orderby'      => 'date',
-			'order'        => 'DESC',
+			'meta_key'   => '_trustie_review_request_sent_at',
+			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				array(
+					'key'     => '_trustie_review_request_sent_at',
+					'compare' => 'EXISTS',
+				),
+			),
+			'orderby'    => 'meta_value',
+			'order'      => 'DESC',
 		) );
 
 		$emails = array();
 		foreach ( $orders as $order ) {
+			$sequence_complete = ( '1' === $order->get_meta( '_trustie_review_request_sent' ) );
+			$is_cancelled      = (bool) $order->get_meta( '_trustie_review_request_cancelled' );
+			$current_step      = (int) $order->get_meta( '_trustie_review_request_step' );
+			$total_steps       = (int) $order->get_meta( '_trustie_review_request_total_steps' );
+
+			// Hide cancelled-without-send rows (opt-outs / already-reviewed
+			// before any email fired). Those don't have sent_at populated so
+			// they shouldn't be picked up by EXISTS, but the guard here keeps
+			// us safe if a future code path ever sets sent_at on a cancel.
+			if ( $is_cancelled && empty( $order->get_meta( '_trustie_review_request_sent_at' ) ) ) {
+				continue;
+			}
+
 			$emails[] = (object) array(
 				'order_id'       => $order->get_id(),
 				'customer_email' => $order->get_billing_email(),
 				'sent_at'        => $order->get_meta( '_trustie_review_request_sent_at' ),
-				'status'         => 'sent',
+				'status'         => $sequence_complete ? 'sent' : 'in_progress',
+				'current_step'   => $current_step,
+				'total_steps'    => $total_steps,
 			);
 		}
 
@@ -1582,9 +1723,17 @@ class Trustie_Requests {
 
 		$cutoff_date = gmdate( 'Y-m-d H:i:s', strtotime( "-{$days} days" ) );
 
+		// Match the same fulfilment-or-later statuses the queue UI uses —
+		// previous version only matched 'completed', so HQ-flow orders that
+		// stay at packed/shipped/ready-pickup never had their meta cleaned.
+		$queue_statuses = apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
+		);
+
 		$orders = wc_get_orders( array(
 			'limit'        => 100,
-			'status'       => 'completed',
+			'status'       => $queue_statuses,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Required for order meta lookup.
 			'meta_key'     => '_trustie_review_request_sent',
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Required for order meta lookup.
@@ -1595,12 +1744,29 @@ class Trustie_Requests {
 
 		$cleaned = 0;
 		foreach ( $orders as $order ) {
-			$sent_at = $order->get_meta( '_trustie_review_request_sent_at' );
-			if ( $sent_at && strtotime( $sent_at ) < strtotime( $cutoff_date ) ) {
+			// Retention is gated on the most recent activity timestamp —
+			// sent_at for orders that received an email, cancelled for those
+			// opted-out / already-reviewed before any send. Either path
+			// counts as "settled more than N days ago."
+			$sent_at      = $order->get_meta( '_trustie_review_request_sent_at' );
+			$cancelled_at = $order->get_meta( '_trustie_review_request_cancelled' );
+			$activity_at  = $sent_at ? $sent_at : $cancelled_at;
+
+			if ( $activity_at && strtotime( $activity_at ) < strtotime( $cutoff_date ) ) {
 				$order->delete_meta_data( '_trustie_review_request_due' );
 				$order->delete_meta_data( '_trustie_review_request_sent' );
 				$order->delete_meta_data( '_trustie_review_request_sent_at' );
 				$order->delete_meta_data( '_trustie_review_request_cancelled' );
+				$order->delete_meta_data( '_trustie_review_request_cancel_reason' );
+				$order->delete_meta_data( '_trustie_review_request_completed' );
+				$order->delete_meta_data( '_trustie_review_request_step' );
+				$order->delete_meta_data( '_trustie_review_request_total_steps' );
+				$order->delete_meta_data( '_trustie_review_request_scheduled' );
+				// Per-step timestamps (step_1_sent, step_2_sent...) — durable
+				// audit lives in the log table now.
+				for ( $i = 1; $i <= 10; $i++ ) {
+					$order->delete_meta_data( '_trustie_review_request_step_' . $i . '_sent' );
+				}
 				$order->save();
 				$cleaned++;
 			}
