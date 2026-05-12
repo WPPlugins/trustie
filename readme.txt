@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.20
+Stable tag: 1.1.21
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -238,6 +238,16 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.21 =
+* Improved: Better integration with Google reviews. The aggregate total and average now reflect the merchant's full review count from the Places API, not the 5-review sample. The per-star breakdown bars hide when the sample can't cover the full review base, so the summary doesn't show misleading slivers next to a large total.
+* Improved: Better placement of shortcode references in the Settings sidebar. Cards now reflect the active feature set: Testimonial shortcodes appear when Testimonials is enabled, the Reviews Page shortcodes are always available, a Google Reviews note appears when that feature is on, and Product Review shortcodes appear when WooCommerce and Reviews are active.
+* Improved: Aggregate breakdown rows are now clickable to filter the grid by star rating. Click again to clear. The rating dropdown stays in sync.
+* Fix: Reviews page columns now respect tablet and mobile breakpoints. The grid was collapsing to zero columns at 1024px and below.
+* Fix: Drop Shadows and Border Radius settings on the Designer Interface tab now save the value you picked. Some options were silently falling back to defaults regardless of selection.
+* Fix: Setting a page as your Reviews Page no longer produces a redirect loop or routes to the blog template. The virtual /reviews/ URL now defers to your designated page automatically.
+* Fix: Moderation tab in Trustie settings hides when the Moderation feature is toggled off.
+* Fix: Loading spinner and empty-state in the reviews grid stay full-width when the grid is in masonry layout.
 
 = 1.1.20 =
 * Improvement: Review request emails are now ~75% smaller — Font Awesome CSS no longer inlined into emails (Gmail and Outlook strip it anyway). Better deliverability, smaller log entries, faster sends.

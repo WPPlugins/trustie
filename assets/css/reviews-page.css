@@ -93,6 +93,15 @@
 	background: var(--tracksies-color-background, #f5f5f5);
 }
 
+.tracksies-breakdown-row--active {
+	background: var(--tracksies-color-primary-soft, var(--tracksies-color-background, #f0e6f5));
+	box-shadow: inset 3px 0 0 var(--tracksies-color-primary, #BB528A);
+}
+
+.tracksies-breakdown-row--active:hover {
+	background: var(--tracksies-color-primary-soft, var(--tracksies-color-background, #f0e6f5));
+}
+
 .tracksies-breakdown-label {
 	min-width: 50px;
 	font-size: var(--tracksies-font-size-small, 14px);
@@ -411,6 +420,8 @@
 /* Loading State */
 .tracksies-reviews-loading {
 	grid-column: 1 / -1;
+	column-span: all;
+	break-inside: avoid;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -519,6 +530,8 @@
 /* Empty State */
 .tracksies-reviews-empty {
 	grid-column: 1 / -1;
+	column-span: all;
+	break-inside: avoid;
 	text-align: center;
 	padding: 60px 20px;
 	color: var(--tracksies-color-text-light, #666);

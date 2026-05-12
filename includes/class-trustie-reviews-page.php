@@ -263,11 +263,23 @@ class Trustie_Reviews_Page {
 			if ( 'masonry' === $atts['grid_layout'] || 'masonry' === $atts['layout'] ) {
 				$grid_classes[] = 'trustie-layout-masonry';
 			}
+
+			// Per-breakpoint column counts. $cols_tablet/$cols_mobile used to be
+			// referenced here but were only ever defined as local vars inside
+			// render_shortcode(), so by the time render_page() ran they were null —
+			// sprintf('%d', null) emitted '0' for both, and CSS
+			// `grid-template-columns: repeat(0, 1fr)` collapsed the layout to nothing
+			// at <=1024px. Recompute from the same layout-settings option here so the
+			// function is self-contained.
+			$layout_settings    = get_option( 'trustie_layout_settings', array() );
+			$render_cols_tablet = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ?: 2 ) );
+			$render_cols_mobile = max( 1, min( 2, absint( $layout_settings['testimonials_page_columns_mobile'] ?? 1 ) ?: 1 ) );
+
 			$grid_style = sprintf(
 				'--trustie-cols-desktop: %d; --trustie-cols-tablet: %d; --trustie-cols-mobile: %d;',
-				absint( $atts['columns'] ),
-				$cols_tablet,
-				$cols_mobile
+				max( 1, absint( $atts['columns'] ) ),
+				$render_cols_tablet,
+				$render_cols_mobile
 			);
 			?>
 			<div class="<?php echo esc_attr( implode( ' ', $grid_classes ) ); ?>" style="<?php echo esc_attr( $grid_style ); ?>">
@@ -333,6 +345,16 @@ class Trustie_Reviews_Page {
 		$full_stars  = floor( $average );
 		$half_star   = ( $average - $full_stars ) >= 0.5;
 		$empty_stars = 5 - $full_stars - ( $half_star ? 1 : 0 );
+
+		// Detect whether the per-rating breakdown covers the full review base.
+		// Google's Places API returns only a 5-review sample even when the
+		// merchant has hundreds, so the breakdown counts can lag the total. When
+		// that happens, suppress the breakdown bars entirely — showing "5★ - 5"
+		// at 4.7% width next to "Based on 106 reviews" reads as broken even
+		// though the data is correct (we just don't have per-rating granularity
+		// for reviews beyond the API sample).
+		$breakdown_sum      = array_sum( $stats['breakdown'] );
+		$breakdown_complete = $breakdown_sum > 0 && $breakdown_sum >= (int) $stats['total'];
 		?>
 		<div class="tracksies-reviews-summary">
 			<div class="tracksies-summary-score">
@@ -379,21 +401,23 @@ class Trustie_Reviews_Page {
 				</span>
 			</div>
 
-			<div class="tracksies-summary-breakdown">
-				<?php for ( $rating = 5; $rating >= 1; $rating-- ) : ?>
-					<?php
-					$count   = $stats['breakdown'][ $rating ] ?? 0;
-					$percent = $stats['total'] > 0 ? ( $count / $stats['total'] ) * 100 : 0;
-					?>
-					<div class="tracksies-breakdown-row" data-rating="<?php echo intval( $rating ); ?>">
-						<span class="tracksies-breakdown-label"><?php echo intval( $rating ); ?> <i class="fa-solid fa-star"></i></span>
-						<div class="tracksies-breakdown-bar">
-							<div class="tracksies-breakdown-fill" style="width: <?php echo esc_attr( number_format( $percent, 1 ) ); ?>%;"></div>
+			<?php if ( $breakdown_complete ) : ?>
+				<div class="tracksies-summary-breakdown">
+					<?php for ( $rating = 5; $rating >= 1; $rating-- ) : ?>
+						<?php
+						$count   = $stats['breakdown'][ $rating ] ?? 0;
+						$percent = $breakdown_sum > 0 ? ( $count / $breakdown_sum ) * 100 : 0;
+						?>
+						<div class="tracksies-breakdown-row" data-rating="<?php echo intval( $rating ); ?>">
+							<span class="tracksies-breakdown-label"><?php echo intval( $rating ); ?> <i class="fa-solid fa-star"></i></span>
+							<div class="tracksies-breakdown-bar">
+								<div class="tracksies-breakdown-fill" style="width: <?php echo esc_attr( number_format( $percent, 1 ) ); ?>%;"></div>
+							</div>
+							<span class="tracksies-breakdown-count"><?php echo intval( $count ); ?></span>
 						</div>
-						<span class="tracksies-breakdown-count"><?php echo intval( $count ); ?></span>
-					</div>
-				<?php endfor; ?>
-			</div>
+					<?php endfor; ?>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -495,6 +519,15 @@ class Trustie_Reviews_Page {
 			),
 		);
 
+		// Track each source's average + count so the combined average can be a
+		// proper weighted mean. Computing the average from $stats['breakdown']
+		// alone underweights Google, whose breakdown only ever holds the 5-review
+		// Places API sample even when the merchant has thousands of reviews —
+		// dividing the sample's rating sum by the true total gave an artificially
+		// low average.
+		$weighted_total = 0.0;
+		$weighted_count = 0;
+
 		// Get WooCommerce product reviews if available.
 		if ( class_exists( 'WooCommerce' ) && ( empty( $atts['types'] ) || 'all' === $atts['types'] || 'product' === $atts['types'] ) ) {
 			$wc_stats = $this->get_wc_review_stats( $atts );
@@ -503,6 +536,11 @@ class Trustie_Reviews_Page {
 
 			foreach ( $wc_stats['breakdown'] as $rating => $count ) {
 				$stats['breakdown'][ $rating ] += $count;
+			}
+
+			if ( $wc_stats['total'] > 0 ) {
+				$weighted_total += $wc_stats['average'] * $wc_stats['total'];
+				$weighted_count += $wc_stats['total'];
 			}
 		}
 
@@ -513,6 +551,22 @@ class Trustie_Reviews_Page {
 			$stats['total'] += $distribution['total'];
 			foreach ( $distribution['breakdown'] as $rating => $count ) {
 				$stats['breakdown'][ $rating ] += $count;
+			}
+
+			if ( ! empty( $distribution['total'] ) ) {
+				// Some get_rating_distribution() returns omit 'average' — fall back
+				// to computing it from the (full) breakdown here, which is correct
+				// because testimonials don't have the Places-API sample problem.
+				$t_avg = isset( $distribution['average'] ) ? (float) $distribution['average'] : 0;
+				if ( ! $t_avg ) {
+					$t_rating = 0;
+					foreach ( $distribution['breakdown'] as $rating => $count ) {
+						$t_rating += $rating * $count;
+					}
+					$t_avg = $distribution['total'] > 0 ? $t_rating / $distribution['total'] : 0;
+				}
+				$weighted_total += $t_avg * $distribution['total'];
+				$weighted_count += $distribution['total'];
 			}
 		}
 
@@ -525,14 +579,14 @@ class Trustie_Reviews_Page {
 			foreach ( $google_stats['breakdown'] as $rating => $count ) {
 				$stats['breakdown'][ $rating ] += $count;
 			}
+
+			if ( $google_stats['total'] > 0 ) {
+				$weighted_total += $google_stats['average'] * $google_stats['total'];
+				$weighted_count += $google_stats['total'];
+			}
 		}
 
-		// Calculate weighted average.
-		$total_rating = 0;
-		foreach ( $stats['breakdown'] as $rating => $count ) {
-			$total_rating += $rating * $count;
-		}
-		$stats['average'] = $stats['total'] > 0 ? $total_rating / $stats['total'] : 0;
+		$stats['average'] = $weighted_count > 0 ? $weighted_total / $weighted_count : 0;
 
 		set_transient( $cache_key, $stats, 5 * MINUTE_IN_SECONDS );
 
@@ -568,17 +622,26 @@ class Trustie_Reviews_Page {
 			return $stats;
 		}
 
-		$total_rating = 0;
+		// Breakdown is computed from the sample we have. The Places API caps the
+		// returned reviews array at 5 even when the merchant has hundreds, so this
+		// histogram is only ever a 5-review sample — but it's the best per-rating
+		// data we have to work with.
 		foreach ( $reviews as $review ) {
 			$rating = isset( $review['rating'] ) ? (int) $review['rating'] : 5;
 			if ( $rating >= 1 && $rating <= 5 ) {
 				$stats['breakdown'][ $rating ]++;
-				$total_rating += $rating;
-				$stats['total']++;
 			}
 		}
 
-		$stats['average'] = $stats['total'] > 0 ? $total_rating / $stats['total'] : 0;
+		// Use the merchant's true total + average from Places metadata. Without
+		// this, "Based on N reviews" said "5" for shops with thousands of Google
+		// reviews and the aggregate average was computed only from the 5-review
+		// sample. The floating-widget already uses these fields and was correct.
+		$api_total   = isset( $data['total_reviews'] ) ? (int) $data['total_reviews'] : 0;
+		$api_average = isset( $data['average_rating'] ) ? (float) $data['average_rating'] : 0;
+
+		$stats['total']   = $api_total > 0 ? $api_total : count( $reviews );
+		$stats['average'] = $api_average > 0 ? $api_average : 0;
 
 		return $stats;
 	}

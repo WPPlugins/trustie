@@ -54,6 +54,28 @@
 			this.container.on('change', '.tracksies-filter-rating', function() {
 				self.currentRating = $(this).val();
 				self.currentPage = 1;
+				self.syncBreakdownActive();
+				self.loadReviews();
+			});
+
+			// Breakdown row click — filter by star rating. Click an already-active
+			// row to clear the filter. Mirrors Pro's behaviour so the hover
+			// affordance on .tracksies-breakdown-row matches the click outcome.
+			this.container.on('click', '.tracksies-breakdown-row', function() {
+				var $row = $(this);
+				var rating = parseInt($row.data('rating'), 10);
+				var current = parseInt(self.currentRating, 10) || 0;
+
+				if (rating === current) {
+					self.currentRating = '';
+				} else {
+					self.currentRating = String(rating);
+				}
+
+				// Keep the rating dropdown in sync so the two surfaces never diverge.
+				self.container.find('.tracksies-filter-rating').val(self.currentRating);
+				self.syncBreakdownActive();
+				self.currentPage = 1;
 				self.loadReviews();
 			});
 
@@ -68,6 +90,17 @@
 			this.container.on('click', '.tracksies-load-more', function() {
 				self.currentPage++;
 				self.loadReviews(true);
+			});
+		},
+
+		syncBreakdownActive: function() {
+			// Apply --active state to the breakdown row whose star value matches
+			// the current rating filter (and clear it from all others). Keeps the
+			// breakdown's visual state in lockstep with the rating dropdown.
+			var current = parseInt(this.currentRating, 10) || 0;
+			this.container.find('.tracksies-breakdown-row').each(function() {
+				var rowRating = parseInt($(this).data('rating'), 10);
+				$(this).toggleClass('tracksies-breakdown-row--active', rowRating === current && current > 0);
 			});
 		},
 

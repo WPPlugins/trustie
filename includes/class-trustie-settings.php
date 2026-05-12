@@ -613,13 +613,22 @@ class Trustie_Settings {
 				if ( ! isset( $brand_hub['ui_styles'] ) ) {
 					$brand_hub['ui_styles'] = array();
 				}
-				// Shadows: checkbox sends 'subtle' if checked, absent if not.
-				$brand_hub['ui_styles']['shadows'] = ! empty( $posted['ui_styles']['shadows'] ) ? 'subtle' : 'none';
+				// Shadows: select dropdown with values none/subtle/visible.
+				// Previously coerced via ! empty() which always evaluated true for any
+				// non-empty string ('none', 'subtle', 'visible'), so the saved value
+				// collapsed to 'subtle' regardless of user choice.
+				if ( isset( $posted['ui_styles']['shadows'] ) ) {
+					$valid_shadows = array( 'none', 'subtle', 'visible' );
+					$shadow_val = sanitize_key( $posted['ui_styles']['shadows'] );
+					$brand_hub['ui_styles']['shadows'] = in_array( $shadow_val, $valid_shadows, true ) ? $shadow_val : 'none';
+				}
 				// Animations/hover.
 				$brand_hub['ui_styles']['animations'] = ! empty( $posted['ui_styles']['animations'] );
-				// Border radius.
+				// Border radius: select dropdown with values none/subtle/medium/rounded.
+				// Previously whitelisted small/large which weren't in the form options,
+				// so 'subtle' and 'rounded' selections silently fell back to 'medium'.
 				if ( isset( $posted['ui_styles']['border_radius'] ) ) {
-					$valid_radii = array( 'none', 'small', 'medium', 'large' );
+					$valid_radii = array( 'none', 'subtle', 'medium', 'rounded' );
 					$radius = sanitize_key( $posted['ui_styles']['border_radius'] );
 					$brand_hub['ui_styles']['border_radius'] = in_array( $radius, $valid_radii, true ) ? $radius : 'medium';
 				}
@@ -1585,6 +1594,7 @@ class Trustie_Settings {
 		$widget_enabled       = $this->is_feature_enabled( 'trustie_free.floating_widget' );
 		$reviews_enabled      = class_exists( 'WooCommerce' ) && $this->is_feature_enabled( 'trustie_free.reviews' );
 		$import_enabled       = $this->is_feature_enabled( 'trustie_free.import_tools' );
+		$moderation_enabled   = $this->is_feature_enabled( 'trustie_free.moderation' );
 		?>
 		<div class="wrap tracksies-settings">
 			<h1>
@@ -1638,11 +1648,13 @@ class Trustie_Settings {
 						<?php esc_html_e( 'Floating Widget', 'trustie' ); ?>
 					</a>
 				<?php endif; ?>
+				<?php if ( $moderation_enabled ) : ?>
 				<a href="<?php echo esc_url( $base_url . '&tab=moderation' ); ?>"
 				   class="nav-tab <?php echo esc_attr( 'moderation' === $current_tab ? 'nav-tab-active' : '' ); ?>">
 					<i class="fa-solid fa-clipboard-check" aria-hidden="true"></i>
 					<?php esc_html_e( 'Moderation', 'trustie' ); ?>
 				</a>
+				<?php endif; ?>
 				<?php if ( $import_enabled ) : ?>
 					<a href="<?php echo esc_url( $base_url . '&tab=import' ); ?>"
 					   class="nav-tab <?php echo esc_attr( 'import' === $current_tab ? 'nav-tab-active' : '' ); ?>">
@@ -1688,7 +1700,11 @@ class Trustie_Settings {
 							}
 							break;
 						case 'moderation':
-							$this->render_moderation_tab();
+							if ( ! $moderation_enabled ) {
+								$this->render_feature_disabled_message( __( 'Moderation', 'trustie' ) );
+							} else {
+								$this->render_moderation_tab();
+							}
 							break;
 						case 'import':
 							if ( ! $import_enabled ) {
@@ -1705,6 +1721,7 @@ class Trustie_Settings {
 				</div>
 
 				<div class="trustie-sidebar">
+					<?php if ( $testimonials_enabled ) : ?>
 					<div class="trustie-card">
 						<h3><?php esc_html_e( 'Testimonial Shortcodes', 'trustie' ); ?></h3>
 						<ul class="shortcode-list">
@@ -1713,14 +1730,35 @@ class Trustie_Settings {
 							<li><code>[trustie_testimonial_slider]</code><br><small><?php esc_html_e( 'Testimonial carousel', 'trustie' ); ?></small></li>
 						</ul>
 					</div>
+					<?php endif; ?>
 
-					<?php if ( class_exists( 'WooCommerce' ) ) : ?>
+					<div class="trustie-card">
+						<h3><?php esc_html_e( 'Reviews Page Shortcodes', 'trustie' ); ?></h3>
+						<ul class="shortcode-list">
+							<li><code>[trustie_reviews_page]</code><br><small><?php esc_html_e( 'Full reviews page with tabs and pagination', 'trustie' ); ?></small></li>
+							<li><code>[trustie_all_reviews]</code><br><small><?php esc_html_e( 'Reviews grid across all sources', 'trustie' ); ?></small></li>
+						</ul>
+						<p class="description" style="margin-top: 8px;">
+							<?php esc_html_e( 'Includes testimonials, Google reviews, and product reviews when those features are enabled.', 'trustie' ); ?>
+						</p>
+					</div>
+
+					<?php if ( $google_enabled ) : ?>
+					<div class="trustie-card">
+						<h3><?php esc_html_e( 'Google Reviews', 'trustie' ); ?></h3>
+						<p class="description">
+							<?php esc_html_e( 'Google reviews appear inside the Reviews Page shortcodes above. No separate shortcode is needed — configure them on the Google Reviews tab.', 'trustie' ); ?>
+						</p>
+					</div>
+					<?php endif; ?>
+
+					<?php if ( $reviews_enabled ) : ?>
 					<div class="trustie-card">
 						<h3><?php esc_html_e( 'Product Review Shortcodes', 'trustie' ); ?></h3>
 						<ul class="shortcode-list">
 							<li><code>[trustie_rating]</code><br><small><?php esc_html_e( 'Star rating for current product', 'trustie' ); ?></small></li>
 							<li><code>[trustie_reviews]</code><br><small><?php esc_html_e( 'Reviews list with form', 'trustie' ); ?></small></li>
-							<li><code>[trustie_all_reviews]</code><br><small><?php esc_html_e( 'All reviews across products', 'trustie' ); ?></small></li>
+							<li><code>[trustie_review_form]</code><br><small><?php esc_html_e( 'Standalone review submission form', 'trustie' ); ?></small></li>
 						</ul>
 					</div>
 					<?php endif; ?>

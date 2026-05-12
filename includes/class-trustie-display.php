@@ -1802,9 +1802,18 @@ class Trustie_Display {
 		if ( $reviews_page_id ) {
 			$page = get_post( $reviews_page_id );
 			if ( $page ) {
-				// Redirect to the actual reviews page for canonical URL.
-				wp_safe_redirect( get_permalink( $reviews_page_id ), 301 );
-				exit;
+				// Redirect to the canonical reviews page URL — but ONLY if the user's
+				// chosen page lives at a different URL than the virtual /reviews/ rewrite.
+				// Without this check, a page slugged 'reviews' (matching the rewrite rule)
+				// would redirect to itself, producing ERR_TOO_MANY_REDIRECTS in the browser.
+				$target_path  = wp_parse_url( get_permalink( $reviews_page_id ), PHP_URL_PATH );
+				$current_path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+				if ( $target_path && $current_path && rtrim( $target_path, '/' ) !== rtrim( $current_path, '/' ) ) {
+					wp_safe_redirect( get_permalink( $reviews_page_id ), 301 );
+					exit;
+				}
+				// Same URL — fall through, let WP render the actual page normally.
+				return $template;
 			}
 		}
 

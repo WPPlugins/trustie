@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.20
+ * Version: 1.1.21
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.20' );
+	define( 'TRUSTIE_VERSION', '1.1.21' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -227,14 +227,62 @@ function trustie_activate() {
 		) );
 	}
 
-	// Register rewrite rules and flush on activation.
-	// This ensures /reviews/ endpoint works immediately without manual flush.
-	if ( ! class_exists( 'WooCommerce' ) ) {
-		add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
-		flush_rewrite_rules();
-	}
+	// Force a rewrite-rules flush on activation. The actual rule is registered
+	// conditionally on init (see trustie_maybe_register_reviews_rewrite below) so
+	// the flush picks up whatever the current state requires.
+	flush_rewrite_rules();
 }
 register_activation_hook( __FILE__, 'trustie_activate' );
+
+/**
+ * Conditionally register the /reviews/ virtual URL rewrite.
+ *
+ * Skipped when:
+ *   - WooCommerce is active (Woo provides its own product-review surfaces), or
+ *   - The site owner has designated a real page as their Reviews Page (in which
+ *     case WP's natural page routing should win — the virtual rewrite would
+ *     otherwise short-circuit the real page and the visitor would end up on the
+ *     blog/home template).
+ */
+function trustie_maybe_register_reviews_rewrite() {
+	if ( class_exists( 'WooCommerce' ) ) {
+		return;
+	}
+	$layout = get_option( 'trustie_layout_settings', array() );
+	if ( ! empty( $layout['reviews_page_id'] ) ) {
+		return;
+	}
+	add_rewrite_rule( '^reviews/?$', 'index.php?trustie_reviews_page=1', 'top' );
+}
+add_action( 'init', 'trustie_maybe_register_reviews_rewrite' );
+
+/**
+ * Flush rewrite rules when the Reviews Page setting changes so that the
+ * conditional registration above takes effect immediately for visitors.
+ */
+function trustie_flush_on_reviews_page_change( $old_value, $new_value ) {
+	$old_id = is_array( $old_value ) && ! empty( $old_value['reviews_page_id'] ) ? (int) $old_value['reviews_page_id'] : 0;
+	$new_id = is_array( $new_value ) && ! empty( $new_value['reviews_page_id'] ) ? (int) $new_value['reviews_page_id'] : 0;
+	if ( $old_id !== $new_id ) {
+		// Defer to shutdown so the rewrite registry has settled.
+		add_action( 'shutdown', 'flush_rewrite_rules' );
+	}
+}
+add_action( 'update_option_trustie_layout_settings', 'trustie_flush_on_reviews_page_change', 10, 2 );
+
+/**
+ * One-shot rewrite-rules flush on upgrade to 1.1.21. Existing sites still carry
+ * the unconditional /reviews/ rewrite from a previous activation; without a
+ * flush, the conditional skip above has no effect for them. Runs once per site.
+ */
+function trustie_maybe_flush_rewrite_rules_on_upgrade() {
+	if ( get_option( 'trustie_rewrite_flushed_v1_1_21' ) === '1' ) {
+		return;
+	}
+	flush_rewrite_rules();
+	update_option( 'trustie_rewrite_flushed_v1_1_21', '1' );
+}
+add_action( 'admin_init', 'trustie_maybe_flush_rewrite_rules_on_upgrade' );
 
 /**
  * Plugin deactivation - clean up cron jobs.
