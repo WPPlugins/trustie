@@ -357,6 +357,29 @@
 	}
 }
 
+/* Responsive variant — driven by inline CSS variables (--trustie-cols-{desktop,tablet,mobile})
+   from the shortcode/module render. Opted in via the --responsive class when builder modules
+   pass explicit per-breakpoint column counts; otherwise the legacy .trustie-columns-N rules
+   above apply. */
+.trustie-testimonials.trustie-testimonials--responsive,
+.trustie-google-reviews__list.trustie-google-reviews__list--responsive {
+	grid-template-columns: repeat(var(--trustie-cols-desktop, 2), 1fr);
+}
+
+@media (max-width: 1024px) {
+	.trustie-testimonials.trustie-testimonials--responsive,
+	.trustie-google-reviews__list.trustie-google-reviews__list--responsive {
+		grid-template-columns: repeat(var(--trustie-cols-tablet, 2), 1fr);
+	}
+}
+
+@media (max-width: 480px) {
+	.trustie-testimonials.trustie-testimonials--responsive,
+	.trustie-google-reviews__list.trustie-google-reviews__list--responsive {
+		grid-template-columns: repeat(var(--trustie-cols-mobile, 1), 1fr);
+	}
+}
+
 /* ==========================================================================
    Layout: Masonry
    ========================================================================== */

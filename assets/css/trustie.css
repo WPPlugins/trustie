@@ -554,6 +554,7 @@ body.elementor-default .breakdown-fill {
 
 .trustie-widget__form-group input[type="text"],
 .trustie-widget__form-group input[type="email"],
+.trustie-widget__form-group input[type="url"],
 .trustie-widget__form-group textarea {
 	width: 100%;
 	padding: 10px 12px;
@@ -934,6 +935,25 @@ body.elementor-default .breakdown-fill {
 	.trustie-reviews-grid--cols-3,
 	.trustie-reviews-grid--cols-4 {
 		grid-template-columns: 1fr;
+	}
+}
+
+/* Responsive variant — driven by inline CSS variables (--trustie-cols-{desktop,tablet,mobile})
+   from the shortcode/module render. Opted in via the --responsive class when builders/modules
+   pass explicit per-breakpoint column counts; otherwise the legacy --cols-N rules above apply. */
+.trustie-reviews-grid--responsive {
+	grid-template-columns: repeat(var(--trustie-cols-desktop, 3), 1fr);
+}
+
+@media (max-width: 992px) {
+	.trustie-reviews-grid--responsive {
+		grid-template-columns: repeat(var(--trustie-cols-tablet, 2), 1fr);
+	}
+}
+
+@media (max-width: 600px) {
+	.trustie-reviews-grid--responsive {
+		grid-template-columns: repeat(var(--trustie-cols-mobile, 1), 1fr);
 	}
 }
 
@@ -1606,6 +1626,7 @@ body.elementor-default .breakdown-fill {
 
 .trustie-form__field input[type="text"],
 .trustie-form__field input[type="email"],
+.trustie-form__field input[type="url"],
 .trustie-form__field textarea {
 	width: 100%;
 	padding: 12px 14px;
@@ -2011,6 +2032,7 @@ body.elementor-default .breakdown-fill {
 
 .trustie-form-field input[type="text"],
 .trustie-form-field input[type="email"],
+.trustie-form-field input[type="url"],
 .trustie-form-field textarea,
 .trustie-form-field select {
 	width: 100%;

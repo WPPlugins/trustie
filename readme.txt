@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.21
+Stable tag: 1.1.22
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -238,6 +238,10 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.22 =
+* Fix: Trustie settings (Designer-tab fields like star colour / size, plus any widget or Trustpilot settings) now actually save when changed via the Trustie settings page. The shared sanitize_settings callback was silently dropping every key outside an 8-key Designer/Brand Hub whitelist, so saves reported success via the "Settings saved" notice but most values never persisted.
+* Security: Shared debug-log directory `.htaccess` now writes dual Apache 2.2 / 2.4 syntax plus a `FilesMatch` belt-and-braces rule. Previous content was Apache 2.2-only `deny from all` which is silently ignored on Apache 2.4 hosts without `mod_access_compat` loaded — the log files would have been world-readable on those hosts.
 
 = 1.1.21 =
 * Improved: Better integration with Google reviews. The aggregate total and average now reflect the merchant's full review count from the Places API, not the 5-review sample. The per-star breakdown bars hide when the sample can't cover the full review base, so the summary doesn't show misleading slivers next to a large total.

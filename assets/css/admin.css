@@ -302,7 +302,7 @@
 
 /* Upgrade Card */
 .trustie-designer .trustie-card--highlight {
-	background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+	background: #fef3c7;
 	border-color: #fbbf24;
 }
 
@@ -338,7 +338,7 @@
 }
 
 .trustie-header {
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: var(--tracksies-color-primary, #332927);
 	padding: 20px 25px;
 	margin: 20px 0 0 0;
 	border-radius: 8px 8px 0 0;
@@ -462,7 +462,7 @@
 }
 
 .trustie-card--highlight {
-	background: linear-gradient(135deg, #f8f9ff 0%, #fff5f8 100%);
+	background: #f8f9ff;
 	border-color: #d0d5ff;
 }
 

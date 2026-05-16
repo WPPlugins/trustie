@@ -111,9 +111,7 @@
 	font-size: var(--tracksies-font-size-xs);
 	color: #888;
 	display: block;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	line-height: 1.4;
 }
 .tracksies-toggle-small {
 	width: 36px;

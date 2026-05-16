@@ -174,9 +174,33 @@ class Tracksies_Debug {
 		}
 
 		// Add .htaccess to prevent direct access (Apache).
+		// SECURITY 2026-05-15: Old content was just "deny from all" — Apache 2.2
+		// syntax. Apache 2.4 without mod_access_compat ignores that and the log
+		// files become world-readable. New content uses both syntaxes for cross-
+		// version compatibility AND adds a FilesMatch belt-and-braces rule.
+		$desired_htaccess = "# Tracksies log directory - deny all direct access.\n"
+			. "<IfModule mod_authz_core.c>\n"
+			. "\tRequire all denied\n"
+			. "</IfModule>\n"
+			. "<IfModule !mod_authz_core.c>\n"
+			. "\tOrder allow,deny\n"
+			. "\tDeny from all\n"
+			. "</IfModule>\n"
+			. "<FilesMatch \"\\.(log|txt|html?|sql|json|xml)$\">\n"
+			. "\t<IfModule mod_authz_core.c>\n"
+			. "\t\tRequire all denied\n"
+			. "\t</IfModule>\n"
+			. "\t<IfModule !mod_authz_core.c>\n"
+			. "\t\tOrder allow,deny\n"
+			. "\t\tDeny from all\n"
+			. "</IfModule>\n"
+			. "</FilesMatch>\n";
 		$htaccess = $dir . '/.htaccess';
-		if ( ! $filesystem->exists( $htaccess ) ) {
-			$filesystem->put_contents( $htaccess, 'deny from all', FS_CHMOD_FILE );
+		// Always write (idempotent string compare avoids disk I/O when content matches).
+		// Upgrades existing installs that wrote the old single-line content.
+		$existing = $filesystem->exists( $htaccess ) ? $filesystem->get_contents( $htaccess ) : '';
+		if ( $existing !== $desired_htaccess ) {
+			$filesystem->put_contents( $htaccess, $desired_htaccess, FS_CHMOD_FILE );
 		}
 
 		// Add web.config for IIS — .htaccess is Apache-only, so IIS needs

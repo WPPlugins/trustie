@@ -337,7 +337,14 @@ class Trustie_Settings {
 	 * @return array Sanitized settings.
 	 */
 	public function sanitize_settings( $input ) {
-		$sanitized = array();
+		// Preserve unknown keys so other settings tabs (widget, trustpilot,
+		// etc.) can save their own keys to trustie_settings without being
+		// silently stripped by the sanitize_option_trustie_settings filter
+		// chain that register_setting() installs. The previous
+		// rebuild-from-scratch pattern silently dropped every key not in
+		// the 8-key Brand-Hub list, even when those keys were already
+		// sanitized at the calling save handler's level.
+		$sanitized = is_array( $input ) ? $input : array();
 
 		$sanitized['star_color'] = isset( $input['star_color'] )
 			? sanitize_hex_color( $input['star_color'] )

@@ -346,15 +346,14 @@ class Trustie_Reviews_Page {
 		$half_star   = ( $average - $full_stars ) >= 0.5;
 		$empty_stars = 5 - $full_stars - ( $half_star ? 1 : 0 );
 
-		// Detect whether the per-rating breakdown covers the full review base.
-		// Google's Places API returns only a 5-review sample even when the
-		// merchant has hundreds, so the breakdown counts can lag the total. When
-		// that happens, suppress the breakdown bars entirely — showing "5★ - 5"
-		// at 4.7% width next to "Based on 106 reviews" reads as broken even
-		// though the data is correct (we just don't have per-rating granularity
-		// for reviews beyond the API sample).
-		$breakdown_sum      = array_sum( $stats['breakdown'] );
-		$breakdown_complete = $breakdown_sum > 0 && $breakdown_sum >= (int) $stats['total'];
+		// Per-rating breakdown counts can be lower than the total when
+		// Google Places API or Trustpilot API reviews are mixed in (those
+		// sources return aggregate counts but not per-rating breakdown).
+		// Show the bars whenever ANY source has rating data — percentages
+		// are accurate relative to reviews with known ratings. Docs note
+		// that when Google/Trustpilot are present, breakdown counts won't
+		// sum to the "Based on N" total above.
+		$breakdown_sum = array_sum( $stats['breakdown'] );
 		?>
 		<div class="tracksies-reviews-summary">
 			<div class="tracksies-summary-score">
@@ -401,7 +400,7 @@ class Trustie_Reviews_Page {
 				</span>
 			</div>
 
-			<?php if ( $breakdown_complete ) : ?>
+			<?php if ( $breakdown_sum > 0 ) : ?>
 				<div class="tracksies-summary-breakdown">
 					<?php for ( $rating = 5; $rating >= 1; $rating-- ) : ?>
 						<?php
@@ -502,9 +501,11 @@ class Trustie_Reviews_Page {
 	 * @return array
 	 */
 	private function get_review_stats( $atts ) {
+		$_t_start  = microtime( true );
 		$cache_key = 'trustie_rp_stats_' . md5( wp_json_encode( $atts ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
+			$this->log_timing( 'get_review_stats CACHED', $_t_start );
 			return $cached;
 		}
 
@@ -590,7 +591,29 @@ class Trustie_Reviews_Page {
 
 		set_transient( $cache_key, $stats, 5 * MINUTE_IN_SECONDS );
 
+		$this->log_timing( 'get_review_stats UNCACHED', $_t_start );
 		return $stats;
+	}
+
+	/**
+	 * Diagnostic timing log — used to narrow down which reviews-page stage
+	 * is slow. Logs to Trustie's debug log only when the duration exceeds
+	 * the threshold AND Tracksies_Debug exists. Threshold is intentionally
+	 * low (50ms) so quick wins still show up; cached paths should always
+	 * fall well below it.
+	 *
+	 * @param string $label   Operation label.
+	 * @param float  $start   microtime(true) at start.
+	 */
+	private function log_timing( $label, $start ) {
+		if ( ! class_exists( 'Tracksies_Debug' ) ) {
+			return;
+		}
+		$elapsed_ms = ( microtime( true ) - $start ) * 1000;
+		if ( $elapsed_ms < 50 ) {
+			return;
+		}
+		Tracksies_Debug::info( 'trustie', sprintf( 'reviews-page: %s — %.1fms', $label, $elapsed_ms ) );
 	}
 
 /**
@@ -754,10 +777,12 @@ class Trustie_Reviews_Page {
 	 * @return array
 	 */
 	private function fetch_reviews( $args ) {
+		$_t_start = microtime( true );
 		// Cache results — 5 minute TTL, invalidated by comment/review hooks.
 		$cache_key = 'trustie_rp_' . md5( wp_json_encode( $args ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
+			$this->log_timing( 'fetch_reviews CACHED', $_t_start );
 			return $cached;
 		}
 
@@ -818,6 +843,13 @@ class Trustie_Reviews_Page {
 
 		// Cache for 5 minutes — invalidated by comment/review hooks.
 		set_transient( $cache_key, $reviews, 5 * MINUTE_IN_SECONDS );
+
+		$this->log_timing( sprintf( 'fetch_reviews UNCACHED (wc=%d google=%d testimonials=%d total=%d)',
+			isset( $wc_reviews ) ? count( $wc_reviews ) : 0,
+			isset( $google_reviews ) ? count( $google_reviews ) : 0,
+			isset( $testimonial_reviews ) ? count( $testimonial_reviews ) : 0,
+			$reviews['total']
+		), $_t_start );
 
 		return $reviews;
 	}

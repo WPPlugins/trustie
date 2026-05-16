@@ -652,18 +652,22 @@ class Trustie_Testimonials {
 		$layout_settings = get_option( 'trustie_layout_settings', array() );
 
 		$atts = shortcode_atts( array(
-			'limit'       => 10,
+			'limit'          => 10,
 			// Pro sites read the global card_layout (Trustie > Settings > Layout). Free sites
 			// fall back to the per-testimonial layout setting they already have.
-			'layout'      => $layout_settings['card_layout'] ?? $layout_settings['testimonials_page_layout'] ?? 'grid',
-			'columns'     => $layout_settings['testimonials_page_columns'] ?? 2,
-			'show_rating' => 'yes',
-			'show_photo'  => 'yes',
-			'show_date'   => 'no',
-			'orderby'     => 'date',
-			'order'       => 'DESC',
-			'category'    => '',
-			'class'       => '',
+			'layout'         => $layout_settings['card_layout'] ?? $layout_settings['testimonials_page_layout'] ?? 'grid',
+			'columns'        => $layout_settings['testimonials_page_columns'] ?? 2,
+			// Defaults pulled from saved Display-page settings so site-wide responsive
+			// preference is honoured. Module/element overrides pass explicit values.
+			'columns_tablet' => $layout_settings['testimonials_page_columns_tablet'] ?? 0,
+			'columns_mobile' => $layout_settings['testimonials_page_columns_mobile'] ?? 0,
+			'show_rating'    => 'yes',
+			'show_photo'     => 'yes',
+			'show_date'      => 'no',
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'category'       => '',
+			'class'          => '',
 		), $atts, 'trustie_testimonials' );
 
 		$testimonials = $this->get_testimonials( array(
@@ -677,12 +681,28 @@ class Trustie_Testimonials {
 			return '<p class="trustie-no-testimonials">' . __( 'No testimonials yet.', 'trustie' ) . '</p>';
 		}
 
-		$layout_class = 'trustie-layout-' . sanitize_html_class( $atts['layout'] );
-		$columns_class = 'trustie-columns-' . absint( $atts['columns'] );
+		$layout_class   = 'trustie-layout-' . sanitize_html_class( $atts['layout'] );
+		$columns        = absint( $atts['columns'] );
+		$columns_tablet = absint( $atts['columns_tablet'] ?? 0 );
+		$columns_mobile = absint( $atts['columns_mobile'] ?? 0 );
+		$is_responsive  = $columns_tablet > 0 || $columns_mobile > 0;
+		$columns_class  = $is_responsive
+			? 'trustie-testimonials--responsive'
+			: 'trustie-columns-' . $columns;
+
+		$style_attr = '';
+		if ( $is_responsive ) {
+			$style_attr = sprintf(
+				' style="--trustie-cols-desktop: %d; --trustie-cols-tablet: %d; --trustie-cols-mobile: %d;"',
+				max( 1, min( 4, $columns ) ),
+				max( 1, min( 4, $columns_tablet ?: 2 ) ),
+				max( 1, min( 2, $columns_mobile ?: 1 ) )
+			);
+		}
 
 		ob_start();
 		?>
-		<div class="trustie-testimonials <?php echo esc_attr( $layout_class . ' ' . $columns_class . ' ' . $atts['class'] ); ?>">
+		<div class="trustie-testimonials <?php echo esc_attr( $layout_class . ' ' . $columns_class . ' ' . $atts['class'] ); ?>"<?php echo $style_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Inline style from absint values. ?>>
 			<?php foreach ( $testimonials as $testimonial ) : ?>
 				<?php
 				echo wp_kses_post( $this->render_testimonial_card( $testimonial, $atts ) );

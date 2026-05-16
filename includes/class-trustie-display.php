@@ -91,7 +91,16 @@ class Trustie_Display {
 		add_shortcode( 'trustie_reviews', array( $this, 'shortcode_reviews' ) );
 		add_shortcode( 'trustie_all_reviews', array( $this, 'shortcode_all_reviews' ) );
 		add_shortcode( 'trustie_review_form', array( $this, 'shortcode_review_form' ) );
-		add_shortcode( 'trustie_reviews_page', array( $this, 'shortcode_reviews_page' ) );
+
+		// Reviews-page: Pro's Trustie_Pro_Reviews_Page handler localizes
+		// `tracksiesReviewsPage` (ajaxUrl/nonce/i18n) which the reviews-page.js
+		// AJAX loader requires. Defer to Pro when it's active — otherwise
+		// Trustie_Display's handler wins by load order (Pro bundles testimonials
+		// last) and the JS errors with "tracksiesReviewsPage is not defined".
+		// Same gate pattern as the bundled Trustie_Reviews_Page class.
+		if ( ! class_exists( 'Trustie_Pro_Reviews_Page' ) ) {
+			add_shortcode( 'trustie_reviews_page', array( $this, 'shortcode_reviews_page' ) );
+		}
 
 		// Legacy shortcode aliases for backwards compatibility.
 		add_shortcode( 'tracksies_rating', array( $this, 'shortcode_rating' ) );
@@ -100,7 +109,9 @@ class Trustie_Display {
 		add_shortcode( 'tracksies_reviews', array( $this, 'shortcode_reviews' ) );
 		add_shortcode( 'tracksies_all_reviews', array( $this, 'shortcode_all_reviews' ) );
 		add_shortcode( 'tracksies_review_form', array( $this, 'shortcode_review_form' ) );
-		add_shortcode( 'tracksies_reviews_page', array( $this, 'shortcode_reviews_page' ) );
+		if ( ! class_exists( 'Trustie_Pro_Reviews_Page' ) ) {
+			add_shortcode( 'tracksies_reviews_page', array( $this, 'shortcode_reviews_page' ) );
+		}
 	}
 
 	/**

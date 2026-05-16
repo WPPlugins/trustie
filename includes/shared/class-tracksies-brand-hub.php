@@ -3209,8 +3209,14 @@ class Tracksies_Brand_Hub {
 				$fa_filesystem = self::get_doc_filesystem();
 				$fa_css = $fa_filesystem ? $fa_filesystem->get_contents( $fa_path ) : false;
 				if ( $fa_css ) :
-					// Rewrite relative webfont URLs to absolute (inline CSS resolves against page URL, not CSS file).
-					$fa_css = str_replace( 'url(../webfonts/', 'url(' . $fa_url_base, $fa_css );
+					// Rewrite relative webfont URLs to absolute. Regex (not str_replace)
+					// because the FA CSS file format varies across versions — builds emit
+					// `url(../webfonts/...)`, `url( ../webfonts/...)`, `url("../webfonts/...")`,
+					// or `url('../webfonts/...')`. The literal-string version only caught
+					// the unquoted unspaced form and missed the rest, leaving relative URLs
+					// that browsers resolve against the page URL — which 404s in Designer
+					// preview iframes whose base is wp-admin/admin-ajax.php.
+					$fa_css = preg_replace( '#url\(\s*[\'"]?\.\./webfonts/#', 'url(' . $fa_url_base, $fa_css );
 			?>
 			<style id="fontawesome-inline"><?php echo wp_kses( $fa_css, array() ); ?></style>
 			<?php

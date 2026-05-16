@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.21
+ * Version: 1.1.22
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.21' );
+	define( 'TRUSTIE_VERSION', '1.1.22' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -417,3 +417,33 @@ function trustie_auto_approve( $approved, $commentdata ) {
 	return 0; // Hold for moderation.
 }
 add_filter( 'pre_comment_approved', 'trustie_auto_approve', 20, 2 );
+
+/**
+ * Fire trustie_review_approved when a product review is approved.
+ *
+ * Sole producer of the trustie_review_approved action — Perkie's review-reward
+ * listener subscribes to this. Covers every approval path that goes through
+ * wp_comments: auto-approve at insert (comment_approved=1 via the filter above),
+ * wp-admin Comments approve action, bulk approve. WP fires comment_approved_review
+ * for each of those.
+ *
+ * @param WP_Comment|int $comment Approved review.
+ */
+function trustie_fire_review_approved_event( $comment ) {
+	if ( ! $comment instanceof WP_Comment ) {
+		$comment = get_comment( $comment );
+	}
+
+	if ( ! $comment || 'review' !== $comment->comment_type ) {
+		return;
+	}
+
+	$data = array(
+		'email'      => $comment->comment_author_email,
+		'product_id' => (int) $comment->comment_post_ID,
+		'has_photo'  => false,
+	);
+
+	do_action( 'trustie_review_approved', (int) $comment->comment_ID, $data );
+}
+add_action( 'comment_approved_review', 'trustie_fire_review_approved_event', 10, 1 );

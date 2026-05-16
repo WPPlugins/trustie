@@ -22,9 +22,9 @@
 
 /* Container */
 .tracksies-reviews-page {
-	max-width: 80%;
+	max-width: 1200px;
 	margin: 0 auto;
-	padding: 20px 0;
+	padding: 20px 5%;
 	font-family: inherit;
 }
 
@@ -69,6 +69,13 @@
 	color: var(--tracksies-color-text-light, #666);
 }
 
+.tracksies-score-sources {
+	display: block;
+	font-size: 11px;
+	color: var(--tracksies-color-text-light, #666);
+	margin-top: 4px;
+}
+
 .tracksies-summary-breakdown {
 	flex: 1 !important;
 	min-width: 0 !important;
@@ -84,9 +91,16 @@
 	gap: 12px;
 	cursor: pointer;
 	padding: 4px 8px;
-	margin: -4px -8px;
+	margin: -4px -8px -4px -8px;
 	border-radius: var(--tracksies-radius-small, 4px);
 	transition: background-color var(--tracksies-transition-fast, 0s);
+}
+
+/* Inside unified summary, pull back the negative margin so counts
+   don't bleed into the container padding on the right side. */
+.trustie-review-summary-wrap .tracksies-breakdown-row {
+	margin-right: 0;
+	padding-right: 0;
 }
 
 .tracksies-breakdown-row:hover {
@@ -115,7 +129,9 @@
 
 .tracksies-breakdown-bar {
 	flex: 1;
+	min-width: 0; /* Prevent flex child collapse on mobile */
 	height: 8px;
+	min-height: 8px; /* Explicit minimum — height alone can collapse in some flex contexts */
 	background: var(--tracksies-rating-star-empty, #E0E0E0);
 	border-radius: var(--tracksies-radius-pill, 4px);
 	overflow: hidden;
@@ -129,10 +145,11 @@
 }
 
 .tracksies-breakdown-count {
-	min-width: 40px;
+	min-width: 30px;
 	text-align: right;
 	font-size: var(--tracksies-font-size-small, 13px);
 	color: var(--tracksies-color-text-light, #666);
+	flex-shrink: 0;
 }
 
 /* Header (matches template structure) */
@@ -215,12 +232,12 @@
 }
 
 .tracksies-reviews-tab:hover {
-	border-bottom-color: var(--tracksies-color-primary, #3E7CB1);
+	border-bottom-color: var(--tracksies-color-primary);
 }
 
 .tracksies-reviews-tab--active,
 .tracksies-reviews-tab.active {
-	border-bottom-color: var(--tracksies-color-primary, #3E7CB1);
+	border-bottom-color: var(--tracksies-color-primary);
 }
 
 .tracksies-reviews-tab img {
@@ -231,65 +248,6 @@
 /* Tabbed layout adjustments */
 .tracksies-reviews-page--tabbed .tracksies-reviews-summary {
 	justify-content: center;
-}
-
-/* Toolbar */
-.tracksies-reviews-toolbar {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 15px;
-	align-items: center;
-	margin-bottom: 25px;
-	padding: 15px 20px;
-	background: var(--tracksies-color-surface, #fff);
-	border: 1px solid var(--tracksies-color-border, #e0e0e0);
-	border-radius: var(--tracksies-radius-medium, 8px);
-	box-shadow: var(--tracksies-shadow-card, none);
-}
-
-.tracksies-reviews-search {
-	display: flex;
-	flex: 1;
-	min-width: 200px;
-	max-width: 300px;
-}
-
-.tracksies-search-input {
-	flex: 1;
-	padding: 10px 14px;
-	border: 1px solid var(--tracksies-color-border, #ddd);
-	border-right: none;
-	border-radius: var(--tracksies-radius-small, 6px) 0 0 var(--tracksies-radius-small, 6px);
-	font-size: var(--tracksies-font-size-base, 14px);
-	font-family: inherit;
-	color: var(--tracksies-color-text, #333);
-}
-
-.tracksies-search-input:focus:not(:focus-visible) {
-	outline: none;
-}
-
-.tracksies-search-input:focus-visible {
-	outline: 2px solid var(--tracksies-color-primary, #0073aa);
-	outline-offset: 2px;
-}
-
-.tracksies-search-input:focus {
-	border-color: var(--tracksies-color-primary, #3E7CB1);
-}
-
-.tracksies-search-btn {
-	padding: 10px 16px;
-	background: var(--tracksies-color-primary, #3E7CB1);
-	color: #fff;
-	border: none;
-	border-radius: 0 var(--tracksies-radius-small, 6px) var(--tracksies-radius-small, 6px) 0;
-	cursor: pointer;
-	transition: background-color var(--tracksies-transition-fast, 0s);
-}
-
-.tracksies-search-btn:hover {
-	background: color-mix(in srgb, var(--tracksies-color-primary, #3E7CB1) 85%, black);
 }
 
 .tracksies-reviews-filters {
@@ -311,7 +269,7 @@
 }
 
 .tracksies-reviews-filters select:focus {
-	border-color: var(--tracksies-color-primary, #3E7CB1);
+	border-color: var(--tracksies-color-primary);
 }
 
 .tracksies-reviews-filters select:focus:not(:focus-visible) {
@@ -341,7 +299,7 @@
 }
 
 .tracksies-filter-checkbox input {
-	accent-color: var(--tracksies-color-primary, #3E7CB1);
+	accent-color: var(--tracksies-color-primary);
 }
 
 .tracksies-reviews-sort {
@@ -368,35 +326,39 @@
 	outline-offset: 2px;
 }
 
-/* Reviews Grid — column count driven by inline CSS variables emitted by the
-   shortcode (--trustie-cols-desktop, --trustie-cols-tablet, --trustie-cols-mobile).
-   Settings are at Trustie > Settings > Display Settings > Card Columns. */
+/* Reviews Grid */
 .tracksies-reviews-grid {
 	display: grid;
-	grid-template-columns: repeat(var(--trustie-cols-desktop, 2), 1fr);
 	gap: 20px;
 	min-height: 200px;
 }
 
-@media (max-width: 1024px) {
-	.tracksies-reviews-grid {
-		grid-template-columns: repeat(var(--trustie-cols-tablet, 2), 1fr);
-	}
+.tracksies-reviews-grid.columns-1 {
+	grid-template-columns: 1fr;
 }
 
-@media (max-width: 650px) {
-	.tracksies-reviews-grid {
-		grid-template-columns: repeat(var(--trustie-cols-mobile, 1), 1fr);
-	}
+.tracksies-reviews-grid.columns-2 {
+	grid-template-columns: repeat(2, 1fr);
+}
+
+.tracksies-reviews-grid.columns-3 {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+/* Responsive per-breakpoint columns (Bricks element + shortcode columns_*).
+   Higher specificity than .columns-N rules above, so the desktop var-based
+   rule wins when both class sets are present (defensive — render path
+   normally outputs only one). */
+.tracksies-reviews-grid.tracksies-reviews-grid--responsive {
+	grid-template-columns: repeat(var(--tracksies-cols-desktop, 2), 1fr);
 }
 
 /* ==========================================================================
-   Layout: Masonry — same per-breakpoint columns via CSS variables.
+   Layout: Masonry
    ========================================================================== */
 
 .trustie-layout-masonry.tracksies-reviews-grid {
 	display: block;
-	columns: var(--trustie-cols-desktop, 2);
 	column-gap: 20px;
 }
 
@@ -405,15 +367,42 @@
 	margin-bottom: 20px;
 }
 
+/* Masonry respects column count */
+.trustie-layout-masonry.trustie-columns-1 {
+	columns: 1;
+}
+
+.trustie-layout-masonry.trustie-columns-2 {
+	columns: 2;
+}
+
+.trustie-layout-masonry.trustie-columns-3 {
+	columns: 3;
+}
+
+.trustie-layout-masonry.trustie-columns-4 {
+	columns: 4;
+}
+
+/* Masonry responsive - reduce columns on smaller screens */
 @media (max-width: 1024px) {
-	.trustie-layout-masonry.tracksies-reviews-grid {
-		columns: var(--trustie-cols-tablet, 2);
+	.trustie-layout-masonry.trustie-columns-4 {
+		columns: 3;
 	}
 }
 
-@media (max-width: 650px) {
-	.trustie-layout-masonry.tracksies-reviews-grid {
-		columns: var(--trustie-cols-mobile, 1);
+@media (max-width: 768px) {
+	.trustie-layout-masonry.trustie-columns-3,
+	.trustie-layout-masonry.trustie-columns-4 {
+		columns: 2;
+	}
+}
+
+@media (max-width: 480px) {
+	.trustie-layout-masonry.trustie-columns-2,
+	.trustie-layout-masonry.trustie-columns-3,
+	.trustie-layout-masonry.trustie-columns-4 {
+		columns: 1;
 	}
 }
 
@@ -421,7 +410,6 @@
 .tracksies-reviews-loading {
 	grid-column: 1 / -1;
 	column-span: all;
-	break-inside: avoid;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -434,7 +422,7 @@
 .tracksies-reviews-loading i {
 	font-size: 32px;
 	margin-bottom: 15px;
-	color: var(--tracksies-color-primary, #3E7CB1);
+	color: var(--tracksies-color-primary);
 }
 
 .tracksies-reviews-loading.hidden {
@@ -531,7 +519,10 @@
 .tracksies-reviews-empty {
 	grid-column: 1 / -1;
 	column-span: all;
-	break-inside: avoid;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
 	text-align: center;
 	padding: 60px 20px;
 	color: var(--tracksies-color-text-light, #666);
@@ -560,21 +551,22 @@
 		min-width: auto;
 	}
 
+	.tracksies-summary-breakdown {
+		max-width: 300px;
+		width: 80%;
+		margin: 0 auto;
+	}
+
 	.tracksies-reviews-grid.columns-3 {
 		grid-template-columns: repeat(2, 1fr);
+	}
+
+	.tracksies-reviews-grid.tracksies-reviews-grid--responsive {
+		grid-template-columns: repeat(var(--tracksies-cols-tablet, 2), 1fr);
 	}
 }
 
 @media (max-width: 600px) {
-	.tracksies-reviews-toolbar {
-		flex-direction: column;
-		align-items: stretch;
-	}
-
-	.tracksies-reviews-search {
-		max-width: none;
-	}
-
 	.tracksies-reviews-filters {
 		flex-wrap: wrap;
 	}
@@ -591,6 +583,10 @@
 	.tracksies-reviews-grid.columns-2,
 	.tracksies-reviews-grid.columns-3 {
 		grid-template-columns: 1fr;
+	}
+
+	.tracksies-reviews-grid.tracksies-reviews-grid--responsive {
+		grid-template-columns: repeat(var(--tracksies-cols-mobile, 1), 1fr);
 	}
 
 	.tracksies-review-header {
