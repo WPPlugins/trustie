@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.22
+Stable tag: 1.1.23
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,7 @@ Three things, mostly:
 * **Your reviews live in your database.** Not ours. Not a third party's. They're WordPress posts and comments, stored alongside the rest of your site's content. If you ever want to export them, move them somewhere else, or just peek at what's in there — they're yours.
 * **WooCommerce is optional.** Trustie works on service sites, portfolios, bakeries, accountants — anywhere with happy customers and a WordPress install. When WooCommerce *is* there, Trustie leans in and handles product reviews too.
 * **The free version is a whole plugin.** Testimonials, Google reviews, product reviews, import tools, the floating widget, the reviews page, the visual designer — all included. If you never need more, brilliant. If you do, the rest of the Tracksies family is there when you're ready.
+* **Plays nice with the rest of the family.** If you add Tracksies HQ, Helpie, Packsie, Perkie, Squizzie, or Pipesie alongside Trustie, the admin menus merge automatically — one shared "Tracksies" parent in the WordPress sidebar, not many. No setup; Trustie detects the siblings and adjusts.
 
 = On any WordPress site =
 
@@ -238,6 +239,9 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.23 =
+* Fix: Trustie's admin menu no longer duplicates when another Tracksies family plugin (Helpie, Packsie, Perkie, or Squizzie) is also active. The sibling-detection list only covered HQ, Trustie Pro, and Pipesie — newer family plugins weren't recognised, so Trustie was registering its own "Tracksies" top-level menu alongside theirs. Now defers correctly across the whole family — one shared "Tracksies" parent regardless of which family plugins are present.
 
 = 1.1.22 =
 * Fix: Trustie settings (Designer-tab fields like star colour / size, plus any widget or Trustpilot settings) now actually save when changed via the Trustie settings page. The shared sanitize_settings callback was silently dropping every key outside an 8-key Designer/Brand Hub whitelist, so saves reported success via the "Settings saved" notice but most values never persisted.

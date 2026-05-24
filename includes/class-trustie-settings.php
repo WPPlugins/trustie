@@ -106,11 +106,20 @@ class Trustie_Settings {
 			return;
 		}
 
-		// Check if another Tracksies plugin already created the menu.
-		// Check for: Tracksies HQ, Trustie Pro, or Pipesie.
+		// Check if any other Tracksies family plugin is already registering
+		// the parent "Tracksies" menu (either via direct add_menu_page or
+		// via the shared tracksies_menu()->maybe_register_parent() helper).
+		// Without this list including every family plugin, Trustie Free
+		// re-registers the 'tracksies' slug and WordPress renders TWO
+		// top-level "Tracksies" menus side by side (caught 2026-05-25 on
+		// docs.tracksies.com when Helpie was added alongside Trustie Free).
 		$tracksies_menu_exists = defined( 'TRACKSIES_PLUGIN_FILE' )
 			|| defined( 'TRUSTIE_PRO_VERSION' )
-			|| defined( 'TRACKSIES_PIPESIE_VERSION' );
+			|| defined( 'TRACKSIES_PIPESIE_VERSION' )
+			|| defined( 'HELPIE_VERSION' )
+			|| defined( 'TRACKSIES_PACKSIE_VERSION' )
+			|| defined( 'TRACKSIES_PERKIE_VERSION' )
+			|| defined( 'TRACKSIES_SQUIZZIE_VERSION' );
 
 		if ( $tracksies_menu_exists ) {
 			// Menu already exists - just add Trustie submenu for Trustie-specific settings.

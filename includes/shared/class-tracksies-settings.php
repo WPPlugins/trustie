@@ -518,10 +518,52 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 				'status' => 'pass',
 			);
 		}
-		if ( defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$system_info['tracksies']['trustie'] = array(
+				'label'  => __( 'Trustie Pro', 'trustie' ),
+				'value'  => 'v' . TRUSTIE_PRO_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'TRUSTIE_VERSION' ) && ! defined( 'TRUSTIE_PRO_VERSION' ) ) {
 			$system_info['tracksies']['trustie_free'] = array(
 				'label'  => __( 'Trustie Free', 'trustie' ),
 				'value'  => 'v' . TRUSTIE_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'HELPIE_VERSION' ) ) {
+			$system_info['tracksies']['helpie'] = array(
+				'label'  => __( 'Tracksies Helpie', 'trustie' ),
+				'value'  => 'v' . HELPIE_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'TRACKSIES_PERKIE_VERSION' ) ) {
+			$system_info['tracksies']['perkie'] = array(
+				'label'  => __( 'Perkie', 'trustie' ),
+				'value'  => 'v' . TRACKSIES_PERKIE_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
+			$system_info['tracksies']['packsie'] = array(
+				'label'  => __( 'Packsie', 'trustie' ),
+				'value'  => 'v' . TRACKSIES_PACKSIE_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'TRACKSIES_SQUIZZIE_VERSION' ) ) {
+			$system_info['tracksies']['squizzie'] = array(
+				'label'  => __( 'Squizzie', 'trustie' ),
+				'value'  => 'v' . TRACKSIES_SQUIZZIE_VERSION,
+				'status' => 'pass',
+			);
+		}
+		if ( defined( 'TRACKSIES_PIPESIE_VERSION' ) ) {
+			$system_info['tracksies']['pipesie'] = array(
+				'label'  => __( 'Pipesie', 'trustie' ),
+				'value'  => 'v' . TRACKSIES_PIPESIE_VERSION,
 				'status' => 'pass',
 			);
 		}
@@ -683,8 +725,8 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 		if ( defined( 'TRACKSIES_PIPELINE_VERSION' ) ) {
 			$output .= "Tracksies Pipeline: v" . TRACKSIES_PIPELINE_VERSION . "\n";
 		}
-		if ( defined( 'TRUSTIE_VERSION' ) ) {
-			$output .= "Trustie Free: v" . TRUSTIE_VERSION . "\n";
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$output .= "Trustie Pro: v" . TRUSTIE_PRO_VERSION . "\n";
 		}
 		$output .= "\n";
 
@@ -958,7 +1000,9 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 		if ( defined( 'TRACKSIES_HQ_VERSION' ) ) {
 			$log .= "Tracksies HQ: v" . TRACKSIES_HQ_VERSION . "\n";
 		}
-		if ( defined( 'TRUSTIE_VERSION' ) ) {
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			$log .= "Trustie Pro: v" . TRUSTIE_PRO_VERSION . "\n";
+		} elseif ( defined( 'TRUSTIE_VERSION' ) ) {
 			$log .= "Trustie Free: v" . TRUSTIE_VERSION . "\n";
 		}
 		if ( defined( 'TRACKSIES_PACKSIE_VERSION' ) ) {
