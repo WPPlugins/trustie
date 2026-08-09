@@ -10,8 +10,15 @@
  * fills the gap by hooking plugins_api AFTER Appsero (priority 20) and
  * appending sections parsed from the plugin's own bundled readme.txt.
  *
- * Each plugin calls Tracksies_Plugin_Info::register( $slug, __FILE__ ) once
+ * Each plugin calls Tracksies_Plugin_Info::register( __FILE__, $opts ) once
  * during file-load. The class is self-contained — no shared loader required.
+ *
+ * VERSION FREEZE: this class loads at plugin-file-load time (before the
+ * version-aware shared loader runs), so arbitration is first-loaded-wins —
+ * there is NO highest-version-wins here. Every plugin's bundled copy MUST stay
+ * byte-identical. If you change this file, bump TRACKSIES_PLUGIN_INFO_VERSION
+ * and resync EVERY bundled copy in the same release wave; a site mixing old
+ * and new plugin builds will run whichever copy loads first.
  *
  * @package Tracksies_Shared
  * @since 1.0.0
@@ -23,6 +30,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( class_exists( 'Tracksies_Plugin_Info', false ) ) {
 	return;
+}
+
+if ( ! defined( 'TRACKSIES_PLUGIN_INFO_VERSION' ) ) {
+	define( 'TRACKSIES_PLUGIN_INFO_VERSION', '1.0.1' );
 }
 
 class Tracksies_Plugin_Info {
@@ -121,7 +132,11 @@ class Tracksies_Plugin_Info {
 			return $res;
 		}
 
-		if ( ! is_object( $res ) ) {
+		// Replace anything that isn't a plain response object — including a
+		// WP_Error from an earlier filter, which we'd otherwise decorate with
+		// sections core never renders. We have full local data to build a
+		// working response from scratch.
+		if ( ! ( $res instanceof stdClass ) ) {
 			$res = new stdClass();
 		}
 		if ( ! isset( $res->sections ) || ! is_array( $res->sections ) ) {
@@ -173,7 +188,10 @@ class Tracksies_Plugin_Info {
 			$res->requires_php = $parsed['headers']['Requires PHP'];
 		}
 		if ( empty( $res->last_updated ) ) {
-			$res->last_updated = gmdate( 'Y-m-d', filemtime( $readme_path ) );
+			$mtime = filemtime( $readme_path );
+			if ( false !== $mtime ) {
+				$res->last_updated = gmdate( 'Y-m-d', $mtime );
+			}
 		}
 
 		self::populate_banners_and_icons( $res, $reg, $plugin_file );
@@ -240,7 +258,7 @@ class Tracksies_Plugin_Info {
 				continue;
 			}
 			if ( ! empty( $reg[ $spec['opt'] ] ) ) {
-				$res->banners[ $key ] = $reg[ $spec['opt'] ];
+				$res->banners[ $key ] = esc_url_raw( $reg[ $spec['opt'] ] );
 				continue;
 			}
 			$resolved = self::find_asset( $plugin_dir, $plugin_url, $spec['sizes'] );
@@ -258,7 +276,7 @@ class Tracksies_Plugin_Info {
 				continue;
 			}
 			if ( ! empty( $reg[ $spec['opt'] ] ) ) {
-				$res->icons[ $key ] = $reg[ $spec['opt'] ];
+				$res->icons[ $key ] = esc_url_raw( $reg[ $spec['opt'] ] );
 				continue;
 			}
 			$resolved = self::find_asset( $plugin_dir, $plugin_url, $spec['sizes'] );

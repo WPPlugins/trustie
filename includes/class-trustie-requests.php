@@ -938,7 +938,14 @@ class Trustie_Requests {
 
 			if ( ! $sent ) {
 				// Email failed — leave the request in queue so cron retries next run.
+				// (send_review_request() cancels the request itself when the order
+				// has nothing reviewable left, so that case does not come back.)
 				++$failed_count;
+				Tracksies_Debug::warning(
+					'trustie',
+					'Review request not sent for order #' . $order->get_order_number() . ' (step ' . $current_step . '/' . $total_steps . ')',
+					array( 'order_id' => $order->get_id(), 'step' => $current_step )
+				);
 				continue;
 			}
 
@@ -1016,7 +1023,24 @@ class Trustie_Requests {
 		}
 
 		if ( empty( $products ) ) {
-			return;
+			// Nothing on this order can be reviewed any more — every item has
+			// been deleted, unpublished, or hidden from the catalogue. Retrying
+			// can never succeed, so cancel with a reason rather than returning
+			// null and letting the caller treat it as a failed send: that
+			// requeued the order and the cron picked it up and silently dropped
+			// it every hour, indefinitely.
+			$order->update_meta_data( '_trustie_review_request_sent', '1' );
+			$order->update_meta_data( '_trustie_review_request_cancelled', current_time( 'mysql' ) );
+			$order->update_meta_data( '_trustie_review_request_cancel_reason', 'No reviewable products' );
+			$order->save();
+
+			Tracksies_Debug::info(
+				'trustie',
+				'Review request cancelled for order #' . $order->get_order_number() . ' — no reviewable products remain on the order',
+				array( 'order_id' => $order->get_id() )
+			);
+
+			return false;
 		}
 
 		// Get template based on step.
@@ -1208,57 +1232,36 @@ class Trustie_Requests {
 	 * @return string Complete email HTML.
 	 */
 	private function wrap_email_template( $content ) {
-		// Use Brand Hub's unified wrap_document() if available.
+		// Tracksies_Email_Style::wrap() (shared 1.1.0+) owns the document shell
+		// and reads the Designer's Emails tab. It still delegates to Brand Hub's
+		// wrap_document() when Brand Hub is loaded, so the branded output is
+		// unchanged; what it adds is an email-safe shell for the sites that have
+		// no Brand Hub. The method_exists guard covers a pre-1.1.0 bundled copy
+		// from a sibling plugin winning the shared-loader version race.
+		if ( class_exists( 'Tracksies_Email_Style' ) && method_exists( 'Tracksies_Email_Style', 'wrap' ) ) {
+			return Tracksies_Email_Style::wrap(
+				$content,
+				array(
+					'site_name'  => get_bloginfo( 'name' ),
+					'plugin_key' => 'trustie',
+				)
+			);
+		}
+
 		if ( class_exists( 'Tracksies_Brand_Hub' ) ) {
 			return Tracksies_Brand_Hub::get_instance()->wrap_document( $content, 'email' );
 		}
 
-		// Fallback: simple template without Brand Hub.
-		$styles = $this->get_email_styles();
-
-		ob_start();
-		?>
-<!DOCTYPE html>
-<html>
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin: 0; padding: 0; font-family: <?php echo esc_attr( $styles['font_body'] ); ?>; background-color: <?php echo esc_attr( $styles['surface_color'] ); ?>;">
-	<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: <?php echo esc_attr( $styles['surface_color'] ); ?>;">
-		<tr>
-			<td align="center" style="padding: 40px 20px;">
-				<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-					<!-- Simple Header -->
-					<tr>
-						<td style="background-color: <?php echo esc_attr( $styles['header_bg'] ); ?>; padding: 25px; text-align: center;">
-							<h1 style="margin: 0; color: <?php echo esc_attr( $styles['header_text'] ); ?>; font-size: 20px;">
-								<?php echo esc_html( get_bloginfo( 'name' ) ); ?>
-							</h1>
-						</td>
-					</tr>
-					<!-- Content -->
-					<tr>
-						<td style="padding: 40px 30px;">
-							<?php echo wp_kses_post( $content ); ?>
-						</td>
-					</tr>
-					<!-- Simple Footer -->
-					<tr>
-						<td style="padding: 20px 30px; background-color: <?php echo esc_attr( $styles['footer_bg'] ); ?>; text-align: center; border-top: 1px solid <?php echo esc_attr( $styles['border_color'] ); ?>;">
-							<p style="margin: 0; color: <?php echo esc_attr( $styles['footer_text'] ); ?>; font-size: 13px;">
-								<?php echo esc_html( get_bloginfo( 'name' ) ); ?>
-							</p>
-						</td>
-					</tr>
-				</table>
-			</td>
-		</tr>
-	</table>
-</body>
-</html>
-		<?php
-		return ob_get_clean();
+		// Only reachable when a pre-1.1.0 shared copy loaded and Brand Hub is
+		// absent. Hardcoded white background, email-safe stack (never
+		// system-ui), flat 1px border — no soft shadow, no rounded card.
+		return '<!DOCTYPE html><html><head><meta charset="UTF-8">'
+			. '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+			. '<title>' . esc_html( get_bloginfo( 'name' ) ) . '</title></head>'
+			. '<body style="font-family:Arial, Helvetica, sans-serif;color:#332927;line-height:1.5;margin:0;padding:0;background:#ffffff;">'
+			. '<div style="max-width:600px;margin:24px auto;padding:24px;background:#ffffff;border:1px solid #c3c4c7;">'
+			. wp_kses_post( $content )
+			. '</div></body></html>';
 	}
 
 	/**

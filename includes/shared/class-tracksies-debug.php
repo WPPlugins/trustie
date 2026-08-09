@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_DEBUG_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_DEBUG_VERSION', '1.4.2' );
+define( 'TRACKSIES_DEBUG_VERSION', '1.4.4' );
 define( 'TRACKSIES_DEBUG_LOADED', true ); // Backward compat.
 
 /**
@@ -514,6 +514,14 @@ class Tracksies_Debug {
 				'label' => __( 'Helpie', 'tracksies' ),
 				'icon'  => 'fa-message',
 				'color' => '#2AA9A9',
+			);
+		}
+
+		if ( defined( 'FETCHIE_VERSION' ) ) {
+			$plugins['fetchie'] = array(
+				'label' => __( 'Fetchie', 'tracksies' ),
+				'icon'  => 'fa-magnifying-glass',
+				'color' => '#5B6ABF',
 			);
 		}
 

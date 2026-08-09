@@ -30,9 +30,9 @@ $text_c    = $styles['text_light'] ?? '#646970';
 $surface   = $styles['surface'] ?? '#ffffff';
 
 $steps = array(
-	1 => __( 'Received', 'trustie' ),
-	2 => __( 'Packed', 'trustie' ),
-	3 => __( 'Shipped', 'trustie' ),
+	1 => __( 'Received', 'tracksies-hq' ),
+	2 => __( 'Packed', 'tracksies-hq' ),
+	3 => __( 'Shipped', 'tracksies-hq' ),
 );
 
 $circle_size = 36;

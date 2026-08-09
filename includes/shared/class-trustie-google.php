@@ -17,7 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRUSTIE_GOOGLE_VERSION' ) || class_exists( 'Trustie_Google', false ) ) {
 	return;
 }
-define( 'TRUSTIE_GOOGLE_VERSION', '1.0.0' );
+// 1.1.0 adds the trustie_google_reviews_data filter, the extension point Trustie
+// Pro's Full access mode answers. Bumped so this copy beats an older bundled 1.0.0
+// from a sibling plugin: a 1.0.0 copy winning the loader race has no filter call,
+// and Pro's OAuth reviews would silently never be asked for.
+define( 'TRUSTIE_GOOGLE_VERSION', '1.1.0' );
 define( 'TRUSTIE_GOOGLE_LOADED', true ); // Backward compat.
 
 /**
@@ -80,15 +84,22 @@ class Trustie_Google {
 		}
 
 		// Find the CSS file relative to the plugin that loaded this class.
+		// In Pro context TRUSTIE_PLUGIN_URL points at the bundled testimonials
+		// dir (trustie-pro/includes/testimonials/) where google-reviews.css
+		// does NOT exist — Pro keeps that CSS at trustie-pro/assets/css/.
+		// Check Pro's URL first so Pro installs resolve to the real file;
+		// fall back to TRUSTIE_PLUGIN_URL for Free standalone.
 		$css_file = 'assets/css/google-reviews.css';
 		$css_url  = '';
 
-		if ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
+		if ( defined( 'TRUSTIE_PRO_PLUGIN_URL' ) ) {
+			$css_url = TRUSTIE_PRO_PLUGIN_URL . $css_file;
+		} elseif ( defined( 'TRUSTIE_PLUGIN_URL' ) ) {
 			$css_url = TRUSTIE_PLUGIN_URL . $css_file;
 		}
 
 		if ( $css_url ) {
-			$version = defined( 'TRUSTIE_VERSION' ) ? TRUSTIE_VERSION : '1.0.0';
+			$version = defined( 'TRUSTIE_VERSION' ) ? TRUSTIE_VERSION : ( defined( 'TRUSTIE_PRO_VERSION' ) ? TRUSTIE_PRO_VERSION : '1.0.0' );
 			wp_register_style( 'trustie-google-reviews', $css_url, array(), $version );
 		}
 	}
@@ -122,8 +133,8 @@ class Trustie_Google {
 			wp_send_json_error( array( 'message' => __( 'Please enter a Place ID.', 'trustie' ) ) );
 		}
 
-		// Force fetch to bypass cache.
-		$result = $this->fetch_reviews( $place_id, true );
+		// Force fetch to bypass cache, testing the credentials supplied above.
+		$result = $this->fetch_reviews( $place_id, true, $api_key );
 
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
@@ -157,7 +168,17 @@ class Trustie_Google {
 	 * @return string|null API key or null if not set.
 	 */
 	private function get_api_key() {
-		return Tracksies_Helpers::get_setting( 'google_places_api_key' );
+		$api_key = Tracksies_Helpers::get_setting( 'google_places_api_key' );
+
+		// Same split as get_place_id(): the Google settings tab wrote the key to
+		// trustie_google_settings while every reader looks at tracksies_settings,
+		// so a key entered there was saved, redisplayed, and never actually used.
+		if ( empty( $api_key ) ) {
+			$google  = get_option( 'trustie_google_settings', array() );
+			$api_key = is_array( $google ) ? ( $google['google_places_api_key'] ?? '' ) : '';
+		}
+
+		return $api_key;
 	}
 
 	/**
@@ -166,7 +187,20 @@ class Trustie_Google {
 	 * @return string|null Place ID or null if not set.
 	 */
 	private function get_place_id() {
-		return Tracksies_Helpers::get_setting( 'google_place_id' );
+		$place_id = Tracksies_Helpers::get_setting( 'google_place_id' );
+
+		// Fall back to the Google settings tab's own option. That tab saved the
+		// credentials only to trustie_google_settings for several releases, while
+		// everything that consumes them reads tracksies_settings — so a site
+		// configured there has a Place ID that looks set in the admin and is
+		// invisible to every lookup. Read both rather than making those merchants
+		// re-enter values they already provided.
+		if ( empty( $place_id ) ) {
+			$google   = get_option( 'trustie_google_settings', array() );
+			$place_id = is_array( $google ) ? ( $google['google_place_id'] ?? '' ) : '';
+		}
+
+		return $place_id;
 	}
 
 	/**
@@ -176,9 +210,14 @@ class Trustie_Google {
 	 * @param bool   $force    Force refresh, bypass cache.
 	 * @return array|WP_Error Reviews data or error.
 	 */
-	public function fetch_reviews( $place_id = null, $force = false ) {
+	public function fetch_reviews( $place_id = null, $force = false, $api_key = null ) {
 		$place_id = $place_id ?: $this->get_place_id();
-		$api_key  = $this->get_api_key();
+
+		// An explicit key lets "Test connection" check the credentials being typed
+		// rather than whatever was last saved. Without it the handler validated the
+		// posted key and then tested a different one, so testing before saving
+		// always reported the key as not configured.
+		$api_key = $api_key ?: $this->get_api_key();
 
 		if ( empty( $api_key ) ) {
 			return new WP_Error( 'no_api_key', __( 'Google Places API key is not configured.', 'trustie' ) );
@@ -271,6 +310,18 @@ class Trustie_Google {
 	 * @return array|WP_Error Reviews data or error.
 	 */
 	public function get_reviews() {
+		// Same extension point the shortcode uses, so every caller sees the reviews
+		// the site actually has. The reviews page decides whether to show its Google
+		// tab by asking this method; without the filter it asked the Places API,
+		// which fails outright when there's no Places key — so a site synced through
+		// Trustie Pro's Full access counted its Google reviews in the totals and
+		// then offered no tab to view them.
+		$data = apply_filters( 'trustie_google_reviews_data', null, array() );
+
+		if ( null !== $data ) {
+			return $data;
+		}
+
 		return $this->fetch_reviews();
 	}
 
@@ -295,7 +346,9 @@ class Trustie_Google {
 	 * @return string HTML output.
 	 */
 	public function shortcode_google_reviews( $atts ) {
-		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( 'trustie_free.google_reviews' ) ) {
+		// Check feature - support both Pro and Free keys.
+		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
 			return '';
 		}
 
@@ -306,6 +359,14 @@ class Trustie_Google {
 			? $layout_settings['card_layout']
 			: 'grid';
 
+		// Was 'limit' explicitly given? The default below is 5 because the Places
+		// API physically returns at most 5 reviews. When another source supplies
+		// the data (Trustie Pro's Full access sync, which holds every review) that
+		// default silently throws the rest away — the merchant connects Full access
+		// precisely to escape the five-review cap and still sees five. So remember
+		// whether the author asked for a limit, and only cap unasked below.
+		$limit_was_explicit = is_array( $atts ) && array_key_exists( 'limit', $atts );
+
 		$atts = shortcode_atts( array(
 			'place_id'    => '',
 			'limit'       => 5,
@@ -315,22 +376,40 @@ class Trustie_Google {
 			'columns'     => 2,
 		), $atts, 'tracksies_google_reviews' );
 
-		$place_id = $atts['place_id'] ?: $this->get_place_id();
+		// Extension point: let another plugin supply the reviews data instead of the
+		// Places API. Trustie Pro's Full Access (OAuth) mode hooks this to serve the
+		// reviews it has synced locally, with no Places key needed. Return a
+		// fetch_reviews()-shaped array to take over; null falls through to Places.
+		$data = apply_filters( 'trustie_google_reviews_data', null, $atts );
 
-		if ( empty( $place_id ) ) {
-			if ( current_user_can( 'manage_options' ) ) {
-				return '<p class="tracksies-notice">' . esc_html__( 'Google Place ID not configured. Go to Tracksies Settings to set it up.', 'trustie' ) . '</p>';
+		// Data came from elsewhere than the 5-capped Places API, and the author
+		// didn't ask for a specific number — show what was supplied rather than
+		// trimming to the Places-era default.
+		if ( null !== $data && ! $limit_was_explicit ) {
+			$supplied = is_array( $data ) && isset( $data['reviews'] ) ? count( $data['reviews'] ) : 0;
+			if ( $supplied > (int) $atts['limit'] ) {
+				$atts['limit'] = $supplied;
 			}
-			return '';
 		}
 
-		$data = $this->fetch_reviews( $place_id );
+		if ( null === $data ) {
+			$place_id = $atts['place_id'] ?: $this->get_place_id();
 
-		if ( is_wp_error( $data ) ) {
-			if ( current_user_can( 'manage_options' ) ) {
-				return '<p class="tracksies-notice tracksies-notice--error">' . esc_html( $data->get_error_message() ) . '</p>';
+			if ( empty( $place_id ) ) {
+				if ( current_user_can( 'manage_options' ) ) {
+					return '<p class="tracksies-notice">' . esc_html__( 'Google Place ID not configured. Go to Tracksies Settings to set it up.', 'trustie' ) . '</p>';
+				}
+				return '';
 			}
-			return '';
+
+			$data = $this->fetch_reviews( $place_id );
+
+			if ( is_wp_error( $data ) ) {
+				if ( current_user_can( 'manage_options' ) ) {
+					return '<p class="tracksies-notice tracksies-notice--error">' . esc_html( $data->get_error_message() ) . '</p>';
+				}
+				return '';
+			}
 		}
 
 		if ( empty( $data['reviews'] ) ) {
@@ -478,7 +557,9 @@ class Trustie_Google {
 	 * @return string HTML output.
 	 */
 	public function shortcode_google_badge( $atts ) {
-		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( 'trustie_free.google_reviews' ) ) {
+		// Check feature - support both Pro and Free keys.
+		$feature_key = defined( 'TRUSTIE_PRO_VERSION' ) ? 'trustie.google_reviews' : 'trustie_free.google_reviews';
+		if ( function_exists( 'tracksies_feature_enabled' ) && ! tracksies_feature_enabled( $feature_key ) ) {
 			return '';
 		}
 

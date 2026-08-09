@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.23
+Stable tag: 1.1.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -239,6 +239,11 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/)
 
 == Changelog ==
+
+= 1.1.24 =
+* Fix: A review request for an order whose products are no longer in your shop now clears itself out of the queue. Previously it stayed there marked as due and was retried every hour, with nothing sent and no reason recorded. This affects orders where every product has since been deleted, unpublished, or hidden from the catalogue.
+* Fix: When Trustie Free defers the "Tracksies" parent menu to a sibling family plugin that doesn't carry the Designer or Settings submenus (Helpie, Packsie, Perkie, Squizzie), Trustie Free now fills those entries in itself. Previously the Designer item disappeared from the menu in those configurations. Standalone installs and installs running alongside HQ / Trustie Pro / Pipesie are unaffected.
+* Internal: One-time cleanup removes orphan scheduled events left over from the original combined plugin, which fired hourly with no listener on long-upgraded sites.
 
 = 1.1.23 =
 * Fix: Trustie's admin menu no longer duplicates when another Tracksies family plugin (Helpie, Packsie, Perkie, or Squizzie) is also active. The sibling-detection list only covered HQ, Trustie Pro, and Pipesie — newer family plugins weren't recognised, so Trustie was registering its own "Tracksies" top-level menu alongside theirs. Now defers correctly across the whole family — one shared "Tracksies" parent regardless of which family plugins are present.

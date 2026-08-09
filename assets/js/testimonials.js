@@ -21,24 +21,20 @@
 		initStarRating: function() {
 			var self = this;
 
-			// Click to select rating
+			// Click to select rating. Colour is driven by CSS from the Brand Hub
+			// vars (--tracksies-rating-star-color / --tracksies-rating-star-empty);
+			// JS only toggles .active/.hover so it never overrides the Designer.
 			$(document).on('click', '.trustie-star-input .star', function() {
 				var $star = $(this);
 				var $container = $star.closest('.trustie-star-input');
 				var value = $star.data('value');
-				var starColor = $container.data('star-color') || '#FFB800';
 
 				// Update hidden input
 				$container.find('input').val(value);
 
 				// Update star display
 				$container.find('.star').each(function(index) {
-					var $s = $(this);
-					if (index < value) {
-						$s.addClass('active').css('color', starColor);
-					} else {
-						$s.removeClass('active').css('color', '#e0e0e0');
-					}
+					$(this).toggleClass('active', index < value);
 				});
 			});
 
@@ -47,31 +43,14 @@
 				var $star = $(this);
 				var $container = $star.closest('.trustie-star-input');
 				var value = $star.data('value');
-				var starColor = $container.data('star-color') || '#FFB800';
 
 				$container.find('.star').each(function(index) {
-					var $s = $(this);
-					if (index < value) {
-						$s.addClass('hover').css('color', starColor);
-					} else {
-						$s.removeClass('hover').css('color', '#e0e0e0');
-					}
+					$(this).toggleClass('hover', index < value);
 				});
 			});
 
 			$(document).on('mouseleave', '.trustie-star-input', function() {
-				var $container = $(this);
-				var currentValue = parseInt($container.find('input').val()) || 0;
-				var starColor = $container.data('star-color') || '#FFB800';
-
-				$container.find('.star').removeClass('hover').each(function(index) {
-					var $s = $(this);
-					if (index < currentValue) {
-						$s.css('color', starColor);
-					} else {
-						$s.css('color', '#e0e0e0');
-					}
-				});
+				$(this).find('.star').removeClass('hover');
 			});
 		},
 
@@ -134,7 +113,7 @@
 						if (response.success) {
 							// Reset form
 							$form[0].reset();
-							$form.find('.trustie-star-input .star').removeClass('active hover').css('color', '#e0e0e0');
+							$form.find('.trustie-star-input .star').removeClass('active hover');
 							$form.find('.trustie-star-input input').val('0');
 
 							// Check if we should show Google prompt

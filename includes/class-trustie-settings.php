@@ -131,6 +131,19 @@ class Trustie_Settings {
 				'tracksies-trustie',
 				array( $this, 'render_trustie_settings_page' )
 			);
+
+			// Fallback Designer + Settings registration. The original deferred
+			// branch assumed the detected sibling would provide these — which
+			// is true for HQ / Trustie Pro / Pipesie. Helpie, Packsie, Perkie,
+			// and Squizzie don't carry the standalone Designer/Settings pages.
+			// Without this hook, Trustie Free + Helpie alone leaves the
+			// "Tracksies" parent menu with no Designer item (regression caught
+			// 2026-05-25 on docs.tracksies.com).
+			//
+			// Hooked at admin_menu priority 99 so any sibling that DOES
+			// register Designer (at the default priority) wins the slug. Only
+			// adds entries the global $submenu doesn't already contain.
+			add_action( 'admin_menu', array( $this, 'maybe_register_fallback_submenus' ), 99 );
 			return;
 		}
 
@@ -176,6 +189,63 @@ class Trustie_Settings {
 			'tracksies-trustie',
 			array( $this, 'render_trustie_settings_page' )
 		);
+	}
+
+	/**
+	 * Fill in Designer + Settings submenus when no sibling registered them.
+	 *
+	 * Runs at admin_menu priority 99 — after every sibling has had a chance
+	 * to register their own. Inspects the global $submenu to see what's
+	 * already attached to the 'tracksies' parent and only adds the missing
+	 * pieces. Trustie Free's own Designer + Settings pages provide the
+	 * standalone-mode fallback; this method just makes them available when
+	 * the parent menu was registered by a sibling that doesn't carry them
+	 * (Helpie, Packsie, Perkie, Squizzie).
+	 */
+	public function maybe_register_fallback_submenus() {
+		global $submenu;
+
+		$existing_slugs = array();
+		if ( isset( $submenu['tracksies'] ) && is_array( $submenu['tracksies'] ) ) {
+			foreach ( $submenu['tracksies'] as $item ) {
+				// Each item: [menu_title, capability, menu_slug, page_title, ...].
+				if ( isset( $item[2] ) ) {
+					$existing_slugs[] = (string) $item[2];
+				}
+			}
+		}
+
+		// Designer — the family's Designer slug is tracksies-designer (HQ,
+		// Trustie Pro, and Pipesie all register it there). Deliberately NOT
+		// the parent slug 'tracksies': WordPress auto-clones the parent into
+		// $submenu['tracksies'] when a sibling adds its first submenu (so a
+		// parent-slug existence check always "finds" one and skips the
+		// fallback), Tracksies_Menu::remove_duplicate_submenu() strips slug
+		// 'tracksies' again at priority 999, and the parent page hook renders
+		// the menu helper's redirecting dashboard — three independent reasons
+		// a parent-slug fallback can never actually appear.
+		if ( ! in_array( 'tracksies-designer', $existing_slugs, true ) ) {
+			add_submenu_page(
+				'tracksies',
+				__( 'Designer', 'trustie' ),
+				__( 'Designer', 'trustie' ),
+				'manage_options',
+				'tracksies-designer',
+				array( $this, 'render_designer_page' )
+			);
+		}
+
+		// Settings — Features, Debug tabs.
+		if ( ! in_array( 'tracksies-settings', $existing_slugs, true ) ) {
+			add_submenu_page(
+				'tracksies',
+				__( 'Settings', 'trustie' ),
+				__( 'Settings', 'trustie' ),
+				'manage_options',
+				'tracksies-settings',
+				array( $this, 'render_settings_page' )
+			);
+		}
 	}
 
 	/**
@@ -1505,8 +1575,13 @@ class Trustie_Settings {
 		// Build base URL for tabs - always tracksies-settings.
 		$base_url = admin_url( 'admin.php?page=tracksies-settings' );
 
-		// Designer URL - always tracksies (main Tracksies page is Designer).
-		$designer_url = admin_url( 'admin.php?page=tracksies' );
+		// Designer URL — tracksies-designer when any plugin registered the
+		// family Designer page (sibling or our priority-99 fallback); in
+		// standalone mode the Designer is the parent landing page itself.
+		$designer_url = menu_page_url( 'tracksies-designer', false );
+		if ( ! $designer_url ) {
+			$designer_url = admin_url( 'admin.php?page=tracksies' );
+		}
 
 		// Show updated message.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress settings API uses this parameter.
@@ -1587,8 +1662,13 @@ class Trustie_Settings {
 		// Build base URL for tabs - page is tracksies-trustie under Tracksies menu.
 		$base_url = admin_url( 'admin.php?page=tracksies-trustie' );
 
-		// Shared pages in Tracksies.
-		$designer_url = admin_url( 'admin.php?page=tracksies' );
+		// Shared pages in Tracksies. Designer lives at tracksies-designer when
+		// any plugin registered it (sibling or our fallback); standalone keeps
+		// the parent landing page.
+		$designer_url = menu_page_url( 'tracksies-designer', false );
+		if ( ! $designer_url ) {
+			$designer_url = admin_url( 'admin.php?page=tracksies' );
+		}
 		$features_url = admin_url( 'admin.php?page=tracksies-settings&tab=features' );
 
 		// Show updated message.

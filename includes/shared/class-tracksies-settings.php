@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_SETTINGS_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_SETTINGS_VERSION', '1.3.2' );
+define( 'TRACKSIES_SETTINGS_VERSION', '1.3.4' );
 define( 'TRACKSIES_SETTINGS_LOADED', true ); // Backward compat.
 
 /**
@@ -87,7 +87,9 @@ class Tracksies_Settings {
 			'capability' => 'manage_options',
 			'menu_slug'  => 'tracksies-settings',
 			'callback'   => array( $this, 'render_settings_page' ),
-			'position'   => 90,
+			// Configuration first — see the position scale in
+			// class-tracksies-menu.php.
+			'position'   => 1,
 		) );
 	}
 
@@ -388,6 +390,22 @@ t						   <?php echo esc_attr( $active ? 'readonly' : '' ); ?>
 			$licenses['pipesie'] = array(
 				'name'    => 'Pipesie',
 				'license' => $tracksies_pipesie_license,
+			);
+		}
+
+		global $fetchie_license;
+		if ( $fetchie_license && is_object( $fetchie_license ) ) {
+			$licenses['fetchie'] = array(
+				'name'    => 'Fetchie',
+				'license' => $fetchie_license,
+			);
+		}
+
+		global $helpie_license;
+		if ( $helpie_license && is_object( $helpie_license ) ) {
+			$licenses['helpie'] = array(
+				'name'    => 'Helpie',
+				'license' => $helpie_license,
 			);
 		}
 

@@ -311,7 +311,17 @@ class Trustie_Testimonials {
 		wp_register_style( 'trustie-testimonial-form-dynamic', false, array(), TRUSTIE_VERSION );
 		wp_enqueue_style( 'trustie-testimonial-form-dynamic' );
 		wp_add_inline_style( 'trustie-testimonial-form-dynamic',
-			'#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: ' . esc_html( $star_color ) . '; box-shadow: 0 0 0 3px ' . esc_html( $star_color ) . '22; }'
+			'#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: ' . esc_html( $star_color ) . '; box-shadow: 0 0 0 3px ' . esc_html( $star_color ) . '22; }' .
+			// Some builders/themes (e.g. Bricks) force divs inside forms into a grid,
+			// which breaks each row into label|field columns. Force single-column,
+			// scoped to this form's id so it beats the theme without a global override.
+			'#' . esc_html( $form_id ) . ' .trustie-form-row { display: block !important; }' .
+			// Centre the submit label (themes often left-align buttons) and drive the
+			// button colours from the Designer button vars, form-id-scoped + !important
+			// so the theme's aggressive form styling can't win. Hover uses the
+			// secondary button colour — the Designer's intended hover state.
+			'#' . esc_html( $form_id ) . ' .trustie-submit-btn { text-align: center !important; background-color: var( --tracksies-button-primary-bg, var( --tracksies-color-primary ) ) !important; }' .
+			'#' . esc_html( $form_id ) . ' .trustie-submit-btn:hover { background-color: var( --tracksies-button-secondary-bg, var( --tracksies-color-secondary ) ) !important; color: var( --tracksies-button-secondary-text, #fff ) !important; }'
 		);
 		?>
 		<div id="<?php echo esc_attr( $form_id ); ?>" class="trustie-testimonial-form-wrap <?php echo esc_attr( $atts['class'] ); ?>"
@@ -403,7 +413,7 @@ class Trustie_Testimonials {
 				<?php endif; ?>
 
 				<div class="trustie-form-row trustie-form-submit">
-					<button type="submit" class="trustie-submit-btn" style="background-color: <?php echo esc_attr( $primary_color ); ?>;">
+					<button type="submit" class="trustie-submit-btn">
 						<?php echo esc_html( $atts['submit_text'] ); ?>
 					</button>
 				</div>

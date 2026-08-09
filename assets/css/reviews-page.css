@@ -384,6 +384,27 @@
 	columns: 4;
 }
 
+/* Masonry with per-breakpoint columns (Bricks element / shortcode columns_*).
+   The responsive render path emits --tracksies-cols-* vars INSTEAD of the
+   trustie-columns-N class, so masonry — which sets its count via `columns:` —
+   must read the same vars or it drops to a single column. Breakpoints match the
+   grid responsive rules (900px tablet, 600px mobile). */
+.trustie-layout-masonry.tracksies-reviews-grid--responsive {
+	columns: var(--tracksies-cols-desktop, 2);
+}
+
+@media (max-width: 900px) {
+	.trustie-layout-masonry.tracksies-reviews-grid--responsive {
+		columns: var(--tracksies-cols-tablet, 2);
+	}
+}
+
+@media (max-width: 600px) {
+	.trustie-layout-masonry.tracksies-reviews-grid--responsive {
+		columns: var(--tracksies-cols-mobile, 1);
+	}
+}
+
 /* Masonry responsive - reduce columns on smaller screens */
 @media (max-width: 1024px) {
 	.trustie-layout-masonry.trustie-columns-4 {
