@@ -63,7 +63,13 @@ $show_widget_colours = apply_filters( 'tracksies_designer_show_widget_colours', 
 		// Detect what's being used.
 		$theme = wp_get_theme();
 		$detected_builder = '';
-		if ( defined( 'BRICKS_VERSION' ) ) {
+		// Oxygen is a plugin, not a theme, so it is invisible to wp_get_theme().
+		// CT_VERSION is its guard -- OXYGEN_VSB_VERSION is not defined. Checked
+		// first so an Oxygen site never falls through to the bare theme name.
+		if ( defined( 'CT_VERSION' ) ) {
+			/* translators: %s: Oxygen Builder version number */
+			$detected_builder = sprintf( __( 'Oxygen Builder v%s', 'trustie' ), CT_VERSION );
+		} elseif ( defined( 'BRICKS_VERSION' ) ) {
 			/* translators: %s: Bricks Builder version number */
 			$detected_builder = sprintf( __( 'Bricks Builder v%s', 'trustie' ), BRICKS_VERSION );
 		} elseif ( did_action( 'elementor/loaded' ) ) {

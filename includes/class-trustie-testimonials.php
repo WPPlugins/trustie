@@ -277,7 +277,17 @@ class Trustie_Testimonials {
 		), $atts, 'trustie_testimonial_form' );
 
 		$trustie_settings = trustie_get_settings();
+		// Prefer the Brand Hub star colour so the rating widget matches the
+		// Designer palette. trustie_settings['star_color'] is only a fallback --
+		// on most sites it is still the #FFB800 default, which is why the stars
+		// rendered yellow regardless of the chosen brand colours.
 		$star_color = esc_attr( $trustie_settings['star_color'] );
+		if ( class_exists( 'Tracksies_Brand_Hub' ) ) {
+			$hub_star = Tracksies_Brand_Hub::get_instance()->get_colour( 'stars' );
+			if ( ! empty( $hub_star ) ) {
+				$star_color = esc_attr( $hub_star );
+			}
+		}
 		$primary_color = esc_attr( $trustie_settings['primary_color'] );
 
 		// Build form classes based on settings.
@@ -310,8 +320,29 @@ class Trustie_Testimonials {
 		<?php
 		wp_register_style( 'trustie-testimonial-form-dynamic', false, array(), TRUSTIE_VERSION );
 		wp_enqueue_style( 'trustie-testimonial-form-dynamic' );
+		// Browsers give form controls their own UA font-size (~13px) that does
+		// not inherit from the page, so a theme setting only `body { font-size }`
+		// leaves the form looking small. Oxygen keeps its body size in
+		// ct_global_settings; publish it as a custom property the stylesheet
+		// consumes. Other builders fall back to the CSS default (1rem).
+		$form_font_size = '';
+		if ( defined( 'CT_VERSION' ) ) {
+			$ct = get_option( 'ct_global_settings' );
+			if ( is_string( $ct ) ) {
+				$ct = json_decode( $ct, true );
+			}
+			if ( ! empty( $ct['body_text']['font-size'] ) ) {
+				$unit = ! empty( $ct['body_text']['font-size-unit'] ) ? $ct['body_text']['font-size-unit'] : 'px';
+				$form_font_size = preg_replace( '/[^0-9.]/', '', (string) $ct['body_text']['font-size'] ) . $unit;
+			}
+		}
+		$font_size_css = $form_font_size
+			? '#' . esc_html( $form_id ) . ' { --trustie-form-font-size: ' . esc_html( $form_font_size ) . '; }'
+			: '';
+
 		wp_add_inline_style( 'trustie-testimonial-form-dynamic',
-			'#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: ' . esc_html( $star_color ) . '; box-shadow: 0 0 0 3px ' . esc_html( $star_color ) . '22; }' .
+			$font_size_css .
+			'#' . esc_html( $form_id ) . ' input:focus, #' . esc_html( $form_id ) . ' textarea:focus { border-color: var( --tracksies-rating-star-color, var( --tracksies-color-accent, ' . esc_html( $star_color ) . ' ) ); box-shadow: 0 0 0 3px color-mix( in srgb, var( --tracksies-rating-star-color, var( --tracksies-color-accent, ' . esc_html( $star_color ) . ' ) ) 25%, transparent ); }' .
 			// Some builders/themes (e.g. Bricks) force divs inside forms into a grid,
 			// which breaks each row into label|field columns. Force single-column,
 			// scoped to this form's id so it beats the theme without a global override.
@@ -332,7 +363,16 @@ class Trustie_Testimonials {
 			<?php endif; ?>
 
 			<form class="<?php echo esc_attr( implode( ' ', $form_classes ) ); ?>" method="post">
-				<?php wp_nonce_field( 'trustie_testimonial_submit', 'trustie_testimonial_nonce' ); ?>
+				<?php
+				// Refreshable: a nonce baked into cached HTML expires long before the
+				// cache does, so the refresh script swaps in a fresh one on first
+				// interaction. Falls back to core when the shared class is absent.
+				if ( class_exists( 'Tracksies_Nonce_Refresh' ) ) {
+					Tracksies_Nonce_Refresh::field( 'trustie_testimonial_submit', 'trustie_testimonial_nonce' );
+				} else {
+					wp_nonce_field( 'trustie_testimonial_submit', 'trustie_testimonial_nonce' );
+				}
+				?>
 
 				<div class="trustie-form-row">
 					<label for="trustie-name">

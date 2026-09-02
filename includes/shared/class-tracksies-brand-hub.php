@@ -3609,6 +3609,15 @@ class Tracksies_Brand_Hub {
 			);
 		}
 
+		// Oxygen Builder Colors.
+		$oxygen_colors = $this->get_oxygen_colors();
+		if ( ! empty( $oxygen_colors ) ) {
+			$colors['oxygen'] = array(
+				'label'  => __( 'Oxygen Builder', 'trustie' ),
+				'colors' => $oxygen_colors,
+			);
+		}
+
 		/**
 		 * Filter detected theme colors.
 		 *
@@ -4085,6 +4094,65 @@ class Tracksies_Brand_Hub {
 	}
 
 	/**
+	 * Get Oxygen Builder Global Colors.
+	 *
+	 * Oxygen stores its palette in the oxygen_vsb_global_colors option, which
+	 * may be a JSON string or an already-decoded array. Each colour carries a
+	 * 'set' id indexing into a separate 'sets' list; set ids are not
+	 * contiguous, so look them up rather than treating them as offsets.
+	 *
+	 * @return array Colors array.
+	 */
+	private function get_oxygen_colors() {
+		$colors = array();
+
+		if ( ! defined( 'CT_VERSION' ) ) {
+			return $colors;
+		}
+
+		$raw  = get_option( 'oxygen_vsb_global_colors' );
+		$data = is_string( $raw ) ? json_decode( $raw, true ) : $raw;
+
+		if ( empty( $data['colors'] ) || ! is_array( $data['colors'] ) ) {
+			return $colors;
+		}
+
+		// Map set id => set name so palette groups can be labelled.
+		$set_names = array();
+		if ( ! empty( $data['sets'] ) && is_array( $data['sets'] ) ) {
+			foreach ( $data['sets'] as $set ) {
+				if ( isset( $set['id'] ) ) {
+					$set_names[ $set['id'] ] = isset( $set['name'] ) ? (string) $set['name'] : '';
+				}
+			}
+		}
+
+		foreach ( $data['colors'] as $color ) {
+			if ( empty( $color['value'] ) || ! $this->is_valid_color( $color['value'] ) ) {
+				continue;
+			}
+
+			$name = ( isset( $color['name'] ) && '' !== $color['name'] )
+				? (string) $color['name']
+				: 'Color ' . ( isset( $color['id'] ) ? $color['id'] : '' );
+
+			// Prefix non-default sets, so "Gray0" in a secondary set is distinguishable.
+			$set_name = ( isset( $color['set'] ) && isset( $set_names[ $color['set'] ] ) )
+				? $set_names[ $color['set'] ]
+				: '';
+			if ( '' !== $set_name && 'Global Colors' !== $set_name ) {
+				$name = $set_name . ' — ' . $name;
+			}
+
+			$colors[] = array(
+				'name'  => $name,
+				'value' => $this->normalize_color( $color['value'] ),
+			);
+		}
+
+		return $colors;
+	}
+	/**
 	 * Check if a value is a valid color.
 	 *
 	 * @param string $value Value to check.
@@ -4210,6 +4278,15 @@ class Tracksies_Brand_Hub {
 			$fonts['astra'] = array(
 				'label' => __( 'Astra Theme', 'trustie' ),
 				'fonts' => $astra_fonts,
+			);
+		}
+
+		// Oxygen Builder Typography.
+		$oxygen_fonts = $this->get_oxygen_fonts();
+		if ( ! empty( $oxygen_fonts ) ) {
+			$fonts['oxygen'] = array(
+				'label' => __( 'Oxygen Builder', 'trustie' ),
+				'fonts' => $oxygen_fonts,
 			);
 		}
 
@@ -4515,6 +4592,54 @@ class Tracksies_Brand_Hub {
 		return $fonts;
 	}
 
+	/**
+	 * Get Oxygen Builder fonts.
+	 *
+	 * Oxygen's slot keys are capitalised and inverted from the obvious
+	 * reading: Display = headings, Text = body. Values are bare family
+	 * names with no fallback stack, so consumers must not treat them as a
+	 * complete font-family value.
+	 *
+	 * @return array Fonts array.
+	 */
+	private function get_oxygen_fonts() {
+		$fonts = array();
+
+		if ( ! defined( 'CT_VERSION' ) ) {
+			return $fonts;
+		}
+
+		$settings = get_option( 'ct_global_settings' );
+		if ( is_string( $settings ) ) {
+			$settings = json_decode( $settings, true );
+		}
+
+		if ( empty( $settings['fonts'] ) || ! is_array( $settings['fonts'] ) ) {
+			return $fonts;
+		}
+
+		$slots = array();
+		foreach ( $settings['fonts'] as $slot => $family ) {
+			if ( ! is_string( $family ) || '' === trim( $family ) ) {
+				continue;
+			}
+			$slots[ strtolower( $slot ) ] = trim( $family );
+		}
+
+		// Oxygen convention: Display = headings, Text = body.
+		if ( isset( $slots['display'] ) ) {
+			$fonts['heading'] = $slots['display'];
+		}
+		if ( isset( $slots['text'] ) ) {
+			$fonts['body'] = $slots['text'];
+		}
+		// Single-font sites only set Text.
+		if ( ! isset( $fonts['heading'] ) && isset( $slots['text'] ) ) {
+			$fonts['heading'] = $slots['text'];
+		}
+
+		return $fonts;
+	}
 	/**
 	 * Get Astra Theme Typography fonts.
 	 *

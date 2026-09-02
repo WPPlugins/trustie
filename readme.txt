@@ -4,7 +4,7 @@ Tags: reviews, woocommerce, testimonials, google reviews, customer reviews
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.24
+Stable tag: 1.1.25
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -240,6 +240,13 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 
 == Changelog ==
 
+= 1.1.25 =
+* Fixed: Testimonial submissions now work on sites that use page caching.
+* Fixed: Review stars follow your Brand Hub colour instead of always rendering yellow.
+* Fixed: Form fields take their text size from your theme instead of the browser default.
+* Fixed: The Designer now recognises Oxygen by name, instead of falling back to your theme name.
+* Fixed: The floating widget tab keeps your Brand Hub font, size and hover colour.
+
 = 1.1.24 =
 * Fix: A review request for an order whose products are no longer in your shop now clears itself out of the queue. Previously it stayed there marked as due and was retried every hour, with nothing sent and no reason recorded. This affects orders where every product has since been deleted, unpublished, or hidden from the catalogue.
 * Fix: When Trustie Free defers the "Tracksies" parent menu to a sibling family plugin that doesn't carry the Designer or Settings submenus (Helpie, Packsie, Perkie, Squizzie), Trustie Free now fills those entries in itself. Previously the Designer item disappeared from the menu in those configurations. Standalone installs and installs running alongside HQ / Trustie Pro / Pipesie are unaffected.
@@ -364,6 +371,9 @@ When you opt in to Appsero diagnostic tracking (see above), Trustie uses [icanha
 * WCAG 2.1 AA accessibility compliance
 
 == Upgrade Notice ==
+
+= 1.1.25 =
+Fixes testimonial submissions on cached sites, plus star colour, form sizing and Oxygen recognition.
 
 = 1.0.0 =
 Initial release of Trustie.

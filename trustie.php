@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.24
+ * Version: 1.1.25
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.24' );
+	define( 'TRUSTIE_VERSION', '1.1.25' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -82,6 +82,34 @@ tracksies_register_shared( 'card-renderer',   '1.0.0', TRUSTIE_PLUGIN_DIR . 'inc
 tracksies_register_shared( 'google',          '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-google.php' );
 tracksies_register_shared( 'schema',          '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-schema.php' );
 tracksies_register_shared( 'helpers',         '1.0.1', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-helpers.php' );
+tracksies_register_shared( 'nonce-refresh', '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-nonce-refresh.php' );
+
+// Nonces baked into cached HTML expire long before the cache does, so every
+// logged-out submission from a stale page is rejected with 403 / "-1". Declare
+// the front-end actions whose nonces may be refreshed on demand. ONLY actions
+// already reachable by logged-out visitors (wp_ajax_nopriv_*) belong here -
+// listing an admin action would hand anonymous callers a token for it.
+add_filter(
+	'tracksies_refreshable_nonces',
+	function ( $actions ) {
+		return array_merge(
+			$actions,
+			array(
+				'trustie_reviews_page', // reviews page load / filter
+				'trustie_testimonial_submit', // testimonial submit
+			)
+		);
+	}
+);
+
+add_filter(
+	'tracksies_refreshable_nonce_globals',
+	function ( $map ) {
+		$map['trustieReviewsPage']['nonce'] = 'trustie_reviews_page';
+		$map['trustieTestimonials']['nonce'] = 'trustie_testimonial_submit';
+		return $map;
+	}
+);
 tracksies_register_shared( 'menu',            '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-menu.php' );
 tracksies_register_shared( 'settings',        '1.3.4', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-settings.php' );
 tracksies_register_shared( 'email-style',     '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/email-templates/class-tracksies-email-style.php' );

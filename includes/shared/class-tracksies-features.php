@@ -108,6 +108,18 @@ class Tracksies_Features {
 	const CODE_VERSION = '2.0.0';
 
 	/**
+	 * Option holding feature keys the user switched off deliberately.
+	 *
+	 * Needed to tell a deliberate "off" apart from a cascade-off applied by
+	 * disable_children_recursive(). Without that distinction, re-enabling a
+	 * parent resets every child to its definition default and silently undoes
+	 * the user's own choice.
+	 *
+	 * @var string
+	 */
+	const USER_DISABLED_OPTION = 'tracksies_features_user_disabled';
+
+	/**
 	 * Singleton instance.
 	 *
 	 * @var Tracksies_Features
@@ -1340,6 +1352,21 @@ class Tracksies_Features {
 
 		$features[ $feature ] = (bool) $enabled;
 
+		// Record whether this specific feature was turned off by hand, so a later
+		// parent toggle cannot reset it to its definition default. Turning it back
+		// on clears the marker.
+		$user_disabled = (array) get_option( self::USER_DISABLED_OPTION, array() );
+		$was_disabled  = in_array( $feature, $user_disabled, true );
+		if ( ! $enabled && ! $was_disabled ) {
+			$user_disabled[] = $feature;
+			update_option( self::USER_DISABLED_OPTION, array_values( $user_disabled ) );
+		} elseif ( $enabled && $was_disabled ) {
+			update_option(
+				self::USER_DISABLED_OPTION,
+				array_values( array_diff( $user_disabled, array( $feature ) ) )
+			);
+		}
+
 		if ( ! $enabled ) {
 			// Disabling a parent: disable all children recursively.
 			$features = $this->disable_children_recursive( $feature, $features );
@@ -1403,8 +1430,21 @@ class Tracksies_Features {
 	 * @return array Updated feature states.
 	 */
 	private function enable_children_defaults( $parent_key, $features ) {
+		// Children the user switched off deliberately. Re-enabling a parent must
+		// not resurrect these -- that is the "toggles keep coming back" bug: any
+		// parent toggle blindly reset every descendant to its default, wiping an
+		// explicit false the user had set.
+		$explicitly_disabled = (array) get_option( self::USER_DISABLED_OPTION, array() );
+
 		foreach ( $this->feature_definitions as $key => $definition ) {
 			if ( isset( $definition['parent'] ) && $definition['parent'] === $parent_key ) {
+				if ( in_array( $key, $explicitly_disabled, true ) ) {
+					// Respect the user's own choice; leave it off and do not recurse,
+					// since a disabled parent's children stay off anyway.
+					$features[ $key ] = false;
+					continue;
+				}
+
 				// Reset child to its definition default.
 				$features[ $key ] = $definition['default'] ?? false;
 				// Recurse for grandchildren.
@@ -1876,10 +1916,23 @@ class Tracksies_Features {
 	public function bulk_update( $features ) {
 		$current = $this->get_all();
 
+		// Same deliberate-off bookkeeping as set(). The features screen saves
+		// through this path, so without it a parent toggle would still reset
+		// user-disabled children to their defaults.
+		$user_disabled = (array) get_option( self::USER_DISABLED_OPTION, array() );
+
 		foreach ( $features as $key => $enabled ) {
 			// Only update known features.
 			if ( isset( $this->feature_definitions[ $key ] ) ) {
 				$current[ $key ] = (bool) $enabled;
+
+				if ( ! $enabled ) {
+					if ( ! in_array( $key, $user_disabled, true ) ) {
+						$user_disabled[] = $key;
+					}
+				} else {
+					$user_disabled = array_diff( $user_disabled, array( $key ) );
+				}
 
 				// If disabling a parent, disable children.
 				if ( ! $enabled ) {
@@ -1889,6 +1942,8 @@ class Tracksies_Features {
 				}
 			}
 		}
+
+		update_option( self::USER_DISABLED_OPTION, array_values( $user_disabled ) );
 
 		// Clear cache.
 		$this->features = null;
