@@ -211,11 +211,16 @@ class Tracksies_Brand_Hub {
 		// Document Settings.
 		'paper_size'        => 'a4', // a4, letter.
 		'paper_orientation' => 'portrait', // portrait, landscape.
+		// 10mm. The PDF renderer used a fixed 30px a side for years, about
+		// 8mm, and the tile layout was built around that. 20mm is a normal
+		// document margin and a fine default in the abstract, but it cost a
+		// report about 180px of vertical room per page and turned one page
+		// into two. 10mm keeps the original proportions with a little air.
 		'margins' => array(
-			'top'    => 20,
-			'bottom' => 20,
-			'left'   => 20,
-			'right'  => 20,
+			'top'    => 10,
+			'bottom' => 10,
+			'left'   => 10,
+			'right'  => 10,
 		),
 
 		// UI Styles - shadows, border radius, and animations.

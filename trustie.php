@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
- * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget — with or without WooCommerce.
- * Version: 1.1.25
+ * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget, with or without WooCommerce.
+ * Version: 1.1.26
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -14,7 +14,18 @@
  * Requires PHP: 7.4
  *
  * WC requires at least: 7.0
- * WC tested up to: 9.0
+ * WC tested up to: 11.1
+ *
+ * Tracksies is a family of WordPress plugins built by A Lined Design, a
+ * studio in Hobart, Tasmania. Each one started as something a client site
+ * needed, and they all still run on the sites we build.
+ *
+ * The code is GPL v2 or later, so you are free to use it, change it and
+ * share it. The Tracksies name, the characters and the artwork are not
+ * covered by that licence.
+ *
+ * Docs: https://docs.tracksies.com/docs/trustie-free/
+ * Missing something you need? Email hello@tracksies.com. A person reads every one.
  *
  * @package Trustie
  */
@@ -28,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.25' );
+	define( 'TRUSTIE_VERSION', '1.1.26' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
