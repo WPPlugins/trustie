@@ -2502,7 +2502,9 @@ body.elementor-default .breakdown-fill {
 }
 
 .trustie-carousel__dot:hover {
-	filter: brightness(0.9);
+	/* Brand Hub only. Previews the active colour; .is-active stays
+	   distinguishable by its scale transform. */
+	background: var(--tracksies-color-primary, #3E7CB1);
 }
 
 .trustie-carousel__dot.is-active {

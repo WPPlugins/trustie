@@ -487,8 +487,11 @@
 }
 
 .tracksies-google-more-btn:hover {
-	filter: brightness(1.1);
-	color: var(--tracksies-button-primary-text, #fff);
+	/* Brand Hub only. brightness() lightened whatever colour happened to be
+	   there and ignored the palette, including the primary var this button's
+	   own background comes from. */
+	background: var(--tracksies-button-secondary-bg, var(--tracksies-color-secondary));
+	color: var(--tracksies-button-secondary-text, #fff);
 	text-decoration: none;
 }
 

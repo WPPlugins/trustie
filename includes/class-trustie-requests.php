@@ -182,15 +182,44 @@ class Trustie_Requests {
 	}
 
 	/**
-	 * Check if Tracksies HQ or HQ is active.
+	 * Whether Tracksies HQ is active.
 	 *
-	 * When the parent plugin is active, it handles review request timing
-	 * based on shipping date rather than purchase date.
+	 * HQ supplies the despatch order statuses, so when it is present review
+	 * request timing runs from the shipping date rather than the purchase date.
+	 * Used by on_order_status_changed() to pick the trigger statuses.
 	 *
-	 * @return bool True if parent plugin is active.
+	 * HQ is the sole registrar of wc-shipped, wc-packed, wc-ready-pickup and wc-picked-up
+	 * (tracksies-hq .../class-tracksies-hq-order-status.php). Packsie registers
+	 * no order statuses, so one constant is the complete check - this previously
+	 * tested TRACKSIES_HQ_VERSION twice, which was a copy-paste rather than a
+	 * second plugin.
+	 *
+	 * @return bool True when HQ is active.
 	 */
 	private function parent_plugin_active() {
-		return defined( 'TRACKSIES_HQ_VERSION' ) || defined( 'TRACKSIES_HQ_VERSION' );
+		return defined( 'TRACKSIES_HQ_VERSION' );
+	}
+
+	/**
+	 * Order statuses in which a scheduled review request may be waiting.
+	 *
+	 * One definition for the sender, the queue screen, the stats, the sent list
+	 * and the cleanup. It used to be copied into all five, so a status added to
+	 * one could be missed by the rest - and HQ's picked-up, the FINAL status for
+	 * a collected order, was in none of them. A pickup order was scheduled, left
+	 * this list when the customer collected it, and was never sent.
+	 *
+	 * Covers every status an order can REST in after it is scheduled, not only
+	 * the ones that trigger scheduling. ready-pickup stays so requests scheduled
+	 * under the previous trigger are still found.
+	 *
+	 * @return string[] Statuses without the wc- prefix.
+	 */
+	private function get_queue_statuses() {
+		return (array) apply_filters(
+			'trustie_review_queue_statuses',
+			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'picked-up', 'completed' )
+		);
 	}
 
 	/**
@@ -311,19 +340,65 @@ class Trustie_Requests {
 	 * @param WC_Order $order    Order object.
 	 */
 	public function on_order_status_changed( $order_id, $from, $to, $order = null ) {
-		$fulfillment_statuses = apply_filters(
-			'trustie_review_request_trigger_statuses',
-			array(
+		// WHEN THE CLOCK STARTS. Three tiers, per
+		// features-source/trustie-pro/review-request-emails.md:42-46:
+		//
+		//   Free          after Processing  payment received. Fine for a shop that
+		//                                   despatches the same day.
+		//   Pro, no HQ    after Completed   the closest signal WooCommerce itself
+		//                                   gives to "the customer has it".
+		//   Pro with HQ   after Shipped     HQ moves an order to Shipped once every
+		//                                   package has gone out, so the timer
+		//                                   starts when the customer is actually
+		//                                   expecting the parcel.
+		//
+		// It has to be ONE ordered choice, not a single combined list.
+		// on_order_completed() early-returns once _trustie_review_request_scheduled
+		// is set, so the FIRST matching status wins and locks the date in. With
+		// 'processing' in the list it always won on a physical order - Woo sets it
+		// at payment, before anything ships - so shipped and ready-pickup were
+		// unreachable and Pro's timing was identical to Free's.
+		//
+		// Gated at RUNTIME rather than by shipping a different array in each plugin,
+		// because either plugin's copy of this class may win the class_exists race
+		// while both are active. Whichever copy runs then behaves the same.
+		//
+		// 'packed' is deliberately not a trigger: the spec defines Shipped as every
+		// package gone out, and packed means still awaiting shipment.
+		// 'partially-shipped' stays excluded for the reason it always was - one
+		// request at the end of fulfilment, not one per parcel.
+		if ( defined( 'TRUSTIE_PRO_VERSION' ) ) {
+			if ( $this->parent_plugin_active() ) {
+				// A pickup order is asked once it is PICKED UP, not when it is merely
+				// ready - ready means the customer does not have it yet (Sarah,
+				// 26 Sep 2026). picked-up is final in HQ's flow, which is why it must
+				// also be in get_queue_statuses(), or the sender never finds it.
+				// 'completed' stays as the fallback for an order that never passes
+				// through a despatch status at all: digital goods, or one completed by
+				// hand. Shipped precedes Completed in HQ's flow, so it still wins when
+				// it fires.
+				$default_statuses = array( 'shipped', 'picked-up', 'completed' );
+			} else {
+				// Also what makes rental products work, per the spec: a rental plugin
+				// holds the order in Processing for the hire period and only moves it
+				// to Completed on return, so the ask lands after the item comes back.
+				$default_statuses = array( 'completed' );
+			}
+		} else {
+			// Free, unchanged. The first status change on a normal order is Processing,
+			// so the clock starts at purchase, which is Free's documented behaviour.
+			$default_statuses = array(
 				'processing',          // WC core: paid, awaiting fulfillment
 				'packed',              // HQ: packed, awaiting shipment
 				'shipped',             // HQ: fully shipped
 				'ready-pickup',        // HQ: ready for in-store pickup
 				'completed',           // WC core: terminal
-				// Note: 'partially-shipped' deliberately excluded. Free sends a
-				// single review request at the end of fulfilment. Splitting
-				// requests across partial shipments is a Pro behaviour (Pro has
-				// the additional email templates to support it).
-			)
+			);
+		}
+
+		$fulfillment_statuses = apply_filters(
+			'trustie_review_request_trigger_statuses',
+			$default_statuses
 		);
 
 		// Always log the status change so we can see in the debug log whether
@@ -862,10 +937,7 @@ class Trustie_Requests {
 		// Match the same fulfilment-or-later statuses that the queue UI uses
 		// — covers both the standard WC flow (processing / completed) and
 		// HQ's custom statuses (packed / shipped / ready-pickup).
-		$statuses = apply_filters(
-			'trustie_review_queue_statuses',
-			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
-		);
+		$statuses = $this->get_queue_statuses();
 
 		$orders = wc_get_orders( array(
 			'limit'        => 50,
@@ -1472,10 +1544,7 @@ class Trustie_Requests {
 
 		// Build the status IN-list once, sourced from the same filter the queue
 		// UI uses. Statuses are stored with the 'wc-' prefix in the DB.
-		$queue_statuses = apply_filters(
-			'trustie_review_queue_statuses',
-			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
-		);
+		$queue_statuses = $this->get_queue_statuses();
 		$status_in_list = "'" . implode( "','", array_map( 'esc_sql', array_map( static function ( $s ) { return 'wc-' . $s; }, $queue_statuses ) ) ) . "'";
 
 		if ( $hpos ) {
@@ -1559,10 +1628,7 @@ class Trustie_Requests {
 		// 'completed' which excluded HQ flows that schedule from packed/shipped/
 		// ready-pickup but never reach completed. Filterable so installs with
 		// custom statuses can extend.
-		$queue_statuses = apply_filters(
-			'trustie_review_queue_statuses',
-			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
-		);
+		$queue_statuses = $this->get_queue_statuses();
 
 		$orders = wc_get_orders( array(
 			'limit'        => $limit,
@@ -1605,10 +1671,7 @@ class Trustie_Requests {
 		// Same fulfilment-or-later statuses the pending-emails query uses; an
 		// email could have been sent against any status that originally
 		// triggered the schedule.
-		$queue_statuses = apply_filters(
-			'trustie_review_queue_statuses',
-			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
-		);
+		$queue_statuses = $this->get_queue_statuses();
 
 		// "Sent" = at least one review-request email actually went out for
 		// this order. Was previously gated on _trustie_review_request_sent='1',
@@ -1729,10 +1792,7 @@ class Trustie_Requests {
 		// Match the same fulfilment-or-later statuses the queue UI uses —
 		// previous version only matched 'completed', so HQ-flow orders that
 		// stay at packed/shipped/ready-pickup never had their meta cleaned.
-		$queue_statuses = apply_filters(
-			'trustie_review_queue_statuses',
-			array( 'processing', 'packed', 'shipped', 'ready-pickup', 'completed' )
-		);
+		$queue_statuses = $this->get_queue_statuses();
 
 		$orders = wc_get_orders( array(
 			'limit'        => 100,

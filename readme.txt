@@ -4,7 +4,7 @@ Tags: google reviews, testimonials, product reviews, star ratings, social proof
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.26
+Stable tag: 1.1.27
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -280,6 +280,11 @@ Trustie uses the [Appsero](https://appsero.com) SDK. Its diagnostic reporting is
 
 == Changelog ==
 
+= 1.1.27 =
+* Deleting Trustie Free no longer removes your testimonials. If Trustie Pro is installed, your settings stay too, so you can tidy Free away after moving to Pro.
+* Review requests for picked-up orders fixed.
+* Hover colours on the "more reviews" button and the carousel dots follow your Brand Hub colours.
+
 = 1.1.26 =
 
 A housekeeping release. Compatibility confirmed against the current WordPress and WooCommerce, and a plugin listing that describes rather more of what Trustie already does.
@@ -421,6 +426,9 @@ A housekeeping release. Compatibility confirmed against the current WordPress an
 * WCAG 2.1 AA accessibility compliance
 
 == Upgrade Notice ==
+
+= 1.1.27 =
+Your testimonials now stay put if you delete Trustie Free.
 
 = 1.1.26 =
 Compatibility confirmed against the current WordPress and WooCommerce, plus a clearer plugin listing. Nothing to do after updating.
