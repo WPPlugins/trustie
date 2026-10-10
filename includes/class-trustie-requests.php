@@ -107,7 +107,7 @@ class Trustie_Requests {
 		// Handle unsubscribe requests.
 		add_action( 'init', array( $this, 'handle_unsubscribe' ) );
 
-		// Handle review landing (login redirect for email links).
+		// Handle review landing (email links go to the review form).
 		add_action( 'init', array( $this, 'handle_review_landing' ) );
 	}
 
@@ -709,7 +709,8 @@ class Trustie_Requests {
 	/**
 	 * Handle review landing from email links.
 	 *
-	 * Validates token, logs in user if they have account, redirects to review form.
+	 * Validates the token, then sends the customer to the product's review form.
+	 * It never logs anyone in.
 	 */
 	public function handle_review_landing() {
 		if ( ! isset( $_GET['trustie_review'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Initial routing check only; HMAC token verified below before any data is used.
@@ -738,39 +739,12 @@ class Trustie_Requests {
 			wp_die( esc_html__( 'Product not found.', 'trustie' ) );
 		}
 
-		// Build the final review URL.
-		$review_url = get_permalink( $product_id ) . '#respond';
-
-		// Check if user is already logged in.
-		if ( is_user_logged_in() ) {
-			wp_safe_redirect( $review_url );
-			exit;
-		}
-
-		// Check if user exists with this email.
-		$user = get_user_by( 'email', $email );
-
-		if ( $user ) {
-			// User exists - auto-login them (secure because token was validated).
-			wp_set_current_user( $user->ID );
-			wp_set_auth_cookie( $user->ID, true );
-
-			// Redirect to review form.
-			wp_safe_redirect( $review_url );
-			exit;
-		}
-
-		// No account - redirect to login with return URL.
-		$login_url = add_query_arg( array(
-			'redirect_to' => rawurlencode( $review_url ),
-		), wc_get_page_permalink( 'myaccount' ) );
-
-		// Add a notice explaining why they need to log in.
-		if ( function_exists( 'wc_add_notice' ) ) {
-			wc_add_notice( __( 'Please log in or create an account to leave your review.', 'trustie' ), 'notice' );
-		}
-
-		wp_safe_redirect( $login_url );
+		// Straight to the review form, for everyone. Never log anyone in from
+		// this link: it does not expire, can be used again, and reaches whoever
+		// holds the email, so signing in from it handed the account - a shop
+		// owner's included - to anyone the email was forwarded to. And guests
+		// are not sent away to log in, because the form takes guest reviews.
+		wp_safe_redirect( get_permalink( $product_id ) . '#respond' );
 		exit;
 	}
 

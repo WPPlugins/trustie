@@ -4,7 +4,7 @@ Tags: google reviews, testimonials, product reviews, star ratings, social proof
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.27
+Stable tag: 1.1.28
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -280,6 +280,9 @@ Trustie uses the [Appsero](https://appsero.com) SDK. Its diagnostic reporting is
 
 == Changelog ==
 
+= 1.1.28 =
+* Security fix: links in review request emails open the review form without signing anyone in. Guests go straight to the form instead of being asked to log in.
+
 = 1.1.27 =
 * Deleting Trustie Free no longer removes your testimonials. If Trustie Pro is installed, your settings stay too, so you can tidy Free away after moving to Pro.
 * Review requests for picked-up orders fixed.
@@ -426,6 +429,9 @@ A housekeeping release. Compatibility confirmed against the current WordPress an
 * WCAG 2.1 AA accessibility compliance
 
 == Upgrade Notice ==
+
+= 1.1.28 =
+A security fix for the links in review request emails. Please update.
 
 = 1.1.27 =
 Your testimonials now stay put if you delete Trustie Free.
