@@ -29,7 +29,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_NONCE_REFRESH_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_NONCE_REFRESH_VERSION', '1.0.0' );
+define( 'TRACKSIES_NONCE_REFRESH_VERSION', '1.0.2' );
 
 /**
  * Issues fresh nonces for whitelisted front-end actions.
@@ -219,6 +219,10 @@ class Tracksies_Nonce_Refresh {
 		// A cached nonce endpoint is worse than useless - it would hand every
 		// visitor the same stale token the page already had.
 		nocache_headers();
+		// LiteSpeed's REST cache ignores the headers above (Noble Ink, 14 Oct
+		// 2026: X-LiteSpeed-Cache: hit on this URL) and handed every visitor,
+		// signed in or not, one stored logged-out nonce. Tell it directly.
+		do_action( 'litespeed_control_set_nocache', 'Tracksies nonce refresh' );
 
 		$response = rest_ensure_response(
 			array(
@@ -226,6 +230,7 @@ class Tracksies_Nonce_Refresh {
 			)
 		);
 		$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+		$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
 
 		return $response;
 	}
@@ -251,9 +256,17 @@ class Tracksies_Nonce_Refresh {
 			$handle,
 			'tracksiesNonceRefresh',
 			array(
-				'endpoint' => rest_url( self::REST_NAMESPACE . '/nonce' ),
-				'actions'  => $actions,
-				'globals'  => (object) $this->get_refreshable_globals(),
+				'endpoint'  => rest_url( self::REST_NAMESPACE . '/nonce' ),
+				'actions'   => $actions,
+				'globals'   => (object) $this->get_refreshable_globals(),
+				// A REST request carrying the login cookie but no X-WP-Nonce
+				// is run as a logged-OUT visitor (core rest_cookie_check_errors),
+				// so without this the endpoint minted a logged-out nonce and the
+				// script swapped it over the page's good one: every Trustie AJAX
+				// call a signed-in customer made after their first click got 403
+				// (found on a live store, 14 Oct 2026). Only signed-in pages need
+				// it, and those are never served from a shared page cache.
+				'restNonce' => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 			)
 		);
 	}

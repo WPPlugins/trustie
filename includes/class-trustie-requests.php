@@ -733,18 +733,26 @@ class Trustie_Requests {
 			wp_die( esc_html__( 'Invalid review link. Please check your email for the correct link.', 'trustie' ) );
 		}
 
+		// Proof of purchase for the Verified badge: the link came from this
+		// order (trustie-review-link.php). Never a login.
+		if ( function_exists( 'trustie_free_set_review_link_cookie' ) ) {
+			trustie_free_set_review_link_cookie( $order_id, $email );
+		}
+
 		// Get the product.
 		$product = wc_get_product( $product_id );
 		if ( ! $product ) {
 			wp_die( esc_html__( 'Product not found.', 'trustie' ) );
 		}
 
-		// Straight to the review form, for everyone. Never log anyone in from
+		// Straight to the reviews, for everyone. Never log anyone in from
 		// this link: it does not expire, can be used again, and reaches whoever
 		// holds the email, so signing in from it handed the account - a shop
 		// owner's included - to anyone the email was forwarded to. And guests
 		// are not sent away to log in, because the form takes guest reviews.
-		wp_safe_redirect( get_permalink( $product_id ) . '#respond' );
+		// #reviews, where the stars link too (Sarah, 14 Oct 2026: "just point it
+		// at #reviews"). review-anchor.js opens the tab it sits in.
+		wp_safe_redirect( get_permalink( $product_id ) . '#reviews' );
 		exit;
 	}
 

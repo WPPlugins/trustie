@@ -48,11 +48,22 @@
 		}
 
 		var url = cfg.endpoint + ( cfg.endpoint.indexOf( '?' ) === -1 ? '?' : '&' ) +
-			'action=' + encodeURIComponent( action );
+			'action=' + encodeURIComponent( action ) +
+			// A URL no cache has seen. Page and REST caches (LiteSpeed's, at
+			// least) key on the URL and ignore no-store, and a cached answer
+			// hands everyone one stored nonce.
+			'&_tn=' + Date.now().toString( 36 ) + Math.random().toString( 36 ).slice( 2, 8 );
+
+		var headers = { Accept: 'application/json' };
+		// Signed in: without this WordPress runs the request as a logged-out
+		// visitor and hands back a nonce that fails for this session (403).
+		if ( cfg.restNonce ) {
+			headers[ 'X-WP-Nonce' ] = cfg.restNonce;
+		}
 
 		inflight[ action ] = fetch( url, {
 			credentials: 'same-origin',
-			headers: { Accept: 'application/json' },
+			headers: headers,
 			cache: 'no-store'
 		} )
 			.then( function ( r ) {

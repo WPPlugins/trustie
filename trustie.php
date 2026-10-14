@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget, with or without WooCommerce.
- * Version: 1.1.28
+ * Version: 1.1.29
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.28' );
+	define( 'TRUSTIE_VERSION', '1.1.29' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -93,7 +93,7 @@ tracksies_register_shared( 'card-renderer',   '1.0.0', TRUSTIE_PLUGIN_DIR . 'inc
 tracksies_register_shared( 'google',          '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-google.php' );
 tracksies_register_shared( 'schema',          '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-schema.php' );
 tracksies_register_shared( 'helpers',         '1.0.1', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-helpers.php' );
-tracksies_register_shared( 'nonce-refresh', '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-nonce-refresh.php' );
+tracksies_register_shared( 'nonce-refresh', '1.0.2', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-nonce-refresh.php' );
 
 // Nonces baked into cached HTML expire long before the cache does, so every
 // logged-out submission from a stale page is rejected with 403 / "-1". Declare
@@ -128,6 +128,9 @@ tracksies_register_shared( 'email-style',     '1.1.0', TRUSTIE_PLUGIN_DIR . 'inc
 // Register Trustie Free features with the shared features system.
 // Loaded at file-load time so action hooks are registered before the features class fires them.
 require_once TRUSTIE_PLUGIN_DIR . 'includes/trustie-free-features.php';
+
+// Who gets the Verified badge, and where review email links land.
+require_once TRUSTIE_PLUGIN_DIR . 'includes/trustie-review-link.php';
 
 /**
  * Initialize the plugin.

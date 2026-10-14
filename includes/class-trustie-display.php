@@ -354,6 +354,11 @@ class Trustie_Display {
 
 		$this->enqueue_styles();
 
+		// Email links and the stars point at #reviews, inside this tab.
+		if ( function_exists( 'trustie_free_enqueue_review_anchor_script' ) ) {
+			trustie_free_enqueue_review_anchor_script();
+		}
+
 		$reviews = $this->get_product_reviews( $product->get_id(), array(
 			'number' => 10,
 		) );
@@ -1700,6 +1705,11 @@ class Trustie_Display {
 	private function render_review_form( $product, $class = '' ) {
 		if ( ! comments_open( $product->get_id() ) ) {
 			return;
+		}
+
+		// Links to #reviews reach this form's section - see review-anchor.js.
+		if ( function_exists( 'trustie_free_enqueue_review_anchor_script' ) ) {
+			trustie_free_enqueue_review_anchor_script();
 		}
 
 		// Allow Pro to provide a custom form (form builder, UGC uploads, etc.).
