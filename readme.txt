@@ -4,7 +4,7 @@ Tags: google reviews, testimonials, product reviews, star ratings, social proof
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.29
+Stable tag: 1.1.30
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -280,6 +280,9 @@ Trustie uses the [Appsero](https://appsero.com) SDK. Its diagnostic reporting is
 
 == Changelog ==
 
+= 1.1.30 =
+* Review email links send customers who have an account to sign in first, then back to the review form, even on sites whose login normally takes people somewhere else. Guests still go straight to the form, and the link never signs anyone in.
+
 = 1.1.29 =
 * Reviews page and testimonial form fixed for signed-in customers.
 * Floating reviews tab and panel font fixed.
@@ -435,6 +438,9 @@ A housekeeping release. Compatibility confirmed against the current WordPress an
 * WCAG 2.1 AA accessibility compliance
 
 == Upgrade Notice ==
+
+= 1.1.30 =
+Review email links send account holders to sign in first, then back to the review form.
 
 = 1.1.29 =
 Fixes for the reviews page, the testimonial form, review email links and the Verified badge.

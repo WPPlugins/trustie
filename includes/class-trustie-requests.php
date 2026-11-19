@@ -109,6 +109,9 @@ class Trustie_Requests {
 
 		// Handle review landing (email links go to the review form).
 		add_action( 'init', array( $this, 'handle_review_landing' ) );
+		// After signing in from a review email, back to the form - whatever
+		// page the site's own login redirect chose.
+		add_action( 'template_redirect', array( $this, 'maybe_return_to_review' ), 1 );
 	}
 
 	/**
@@ -707,6 +710,107 @@ class Trustie_Requests {
 	}
 
 	/**
+	 * The signed value of the "return to this review" cookie.
+	 *
+	 * @param string $url     Review form URL (same site).
+	 * @param int    $expires Unix time it stops being honoured.
+	 * @return string
+	 */
+	public static function review_return_value( $url, $expires ) {
+		$expires = (int) $expires;
+
+		return rawurlencode( (string) $url ) . '|' . $expires . '|' . wp_hash( (string) $url . '|' . $expires . '|trustie-review-return' );
+	}
+
+	/**
+	 * Remember a review form to come back to after signing in.
+	 *
+	 * Sites with BuddyBoss or Dokan send everyone to their own page after
+	 * login, whatever redirect_to says (TUSA: the member profile). Rather than
+	 * fight that, the form is remembered here for 30 minutes and
+	 * maybe_return_to_review() brings them back from wherever they land.
+	 *
+	 * @param string $url Review form URL.
+	 */
+	public static function remember_review_return( $url ) {
+		if ( headers_sent() ) {
+			return;
+		}
+		$expires = time() + 30 * 60;
+		setcookie(
+			'trustie_review_return',
+			self::review_return_value( $url, $expires ),
+			array(
+				'expires'  => $expires,
+				'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
+				'domain'   => defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN ? COOKIE_DOMAIN : '',
+				'secure'   => function_exists( 'is_ssl' ) && is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+
+	/**
+	 * The remembered review form, if there is a valid, unexpired one.
+	 *
+	 * @return string URL, or ''.
+	 */
+	public static function pending_review_return() {
+		if ( empty( $_COOKIE['trustie_review_return'] ) ) {
+			return '';
+		}
+		$parts = explode( '|', (string) wp_unslash( $_COOKIE['trustie_review_return'] ), 3 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Signature-checked below.
+		if ( 3 !== count( $parts ) ) {
+			return '';
+		}
+		$url     = rawurldecode( $parts[0] );
+		$expires = (int) $parts[1];
+		if ( $expires < time() || ! hash_equals( wp_hash( $url . '|' . $expires . '|trustie-review-return' ), (string) $parts[2] ) ) {
+			return '';
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Once signed in, go back to the review form the email link was for -
+	 * once. The cookie is cleared first, so it can never loop.
+	 */
+	public function maybe_return_to_review() {
+		if ( empty( $_COOKIE['trustie_review_return'] ) || ! is_user_logged_in() ) {
+			return;
+		}
+		// A fresh event review link takes its own route; leave the note for later.
+		if ( ! empty( $_GET['trustie_event_review'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks presence.
+			return;
+		}
+
+		$url = self::pending_review_return();
+		unset( $_COOKIE['trustie_review_return'] );
+		if ( ! headers_sent() ) {
+			setcookie(
+				'trustie_review_return',
+				'',
+				array(
+					'expires'  => time() - 3600,
+					'path'     => defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/',
+					'domain'   => defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN ? COOKIE_DOMAIN : '',
+					'secure'   => function_exists( 'is_ssl' ) && is_ssl(),
+					'httponly' => true,
+					'samesite' => 'Lax',
+				)
+			);
+		}
+
+		if ( '' !== $url ) {
+			do_action( 'litespeed_control_set_nocache', 'Trustie review return' );
+			wp_safe_redirect( $url );
+			exit;
+		}
+	}
+
+	/**
 	 * Handle review landing from email links.
 	 *
 	 * Validates the token, then sends the customer to the product's review form.
@@ -745,14 +849,26 @@ class Trustie_Requests {
 			wp_die( esc_html__( 'Product not found.', 'trustie' ) );
 		}
 
-		// Straight to the reviews, for everyone. Never log anyone in from
-		// this link: it does not expire, can be used again, and reaches whoever
-		// holds the email, so signing in from it handed the account - a shop
-		// owner's included - to anyone the email was forwarded to. And guests
-		// are not sent away to log in, because the form takes guest reviews.
+		// Never log anyone in from this link: it does not expire, can be used
+		// again, and reaches whoever holds the email, so signing in from it
+		// handed the account - a shop owner's included - to anyone the email was
+		// forwarded to.
+		//
+		// Sarah, 10 Oct 2026: "login redirect for account holders, guests
+		// straight through". An order placed by a customer account sends a
+		// visitor who isn't signed in to the site's login page, then back to the
+		// form - they sign in themselves. A guest order goes straight to the
+		// form, which takes guest reviews.
 		// #reviews, where the stars link too (Sarah, 14 Oct 2026: "just point it
 		// at #reviews"). review-anchor.js opens the tab it sits in.
-		wp_safe_redirect( get_permalink( $product_id ) . '#reviews' );
+		$review_url = get_permalink( $product_id ) . '#reviews';
+		$order      = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+		if ( ! is_user_logged_in() && $order && (int) $order->get_customer_id() > 0 ) {
+			static::remember_review_return( $review_url );
+			wp_safe_redirect( wp_login_url( $review_url ) );
+			exit;
+		}
+		wp_safe_redirect( $review_url );
 		exit;
 	}
 
