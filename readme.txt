@@ -4,7 +4,7 @@ Tags: google reviews, testimonials, product reviews, star ratings, social proof
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.30
+Stable tag: 1.1.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -132,7 +132,7 @@ Trustie connects to two external services. Full detail is in the External Servic
 * **Google Places API:** used only when you've added your own API key and Place ID, and only to fetch your own Google reviews. No visitor data is sent to Google.
 * **Appsero:** diagnostic telemetry is **switched off** in the plugin and Trustie does not offer a way to turn it on. The only thing that sends is the deactivation prompt, and only if you pick a reason. No customer data, no review content, no personal information and no email addresses are ever sent.
 
-Trustie is a Tracksies plugin made by A Lined Design, a WordPress studio in Hobart, Tasmania. Every one of them started as something a client site needed, and they all still run on the sites we build. The full range lives at tracksies.com. For more about the studio, or custom site work, see alineddesign.com.
+Trustie is a Tracksies plugin made by A Lined Design, a WordPress studio in Hobart, Tasmania. Every one of them started as something a client site needed, and they all still run on the sites we build. The full range lives at [tracksies.com](https://tracksies.com). For more about the studio, or custom site work, see [alineddesign.com](https://alineddesign.com).
 
 == Installation ==
 
@@ -279,6 +279,13 @@ Trustie uses the [Appsero](https://appsero.com) SDK. Its diagnostic reporting is
 * [Appsero Privacy Policy](https://appsero.com/privacy-policy/)
 
 == Changelog ==
+
+= 1.1.31 =
+* Google reviews: the Minimum rating setting now works. Google only sends five of your reviews, and it chooses which five, so if any of those are below your minimum, fewer than five will show. It's set to show all reviews, so nothing changes until you choose a minimum.
+* Google's Test connection checks your API key as you've typed it, reminds you to save it, and no longer says "undefined reviews".
+* The open floating reviews widget sits above sticky headers, and its tab's hover text stays readable.
+* The new testimonial email says when a testimonial is already published, instead of asking you to review and approve it.
+* The plugin listing now links to tracksies.com and alineddesign.com.
 
 = 1.1.30 =
 * Review email links send customers who have an account to sign in first, then back to the review form, even on sites whose login normally takes people somewhere else. Guests still go straight to the form, and the link never signs anyone in.
@@ -438,6 +445,9 @@ A housekeeping release. Compatibility confirmed against the current WordPress an
 * WCAG 2.1 AA accessibility compliance
 
 == Upgrade Notice ==
+
+= 1.1.31 =
+The Google Minimum rating setting now works, and Test connection is clearer.
 
 = 1.1.30 =
 Review email links send account holders to sign in first, then back to the review form.

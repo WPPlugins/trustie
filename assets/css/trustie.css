@@ -93,6 +93,14 @@ body.elementor-default .breakdown-fill {
 	font-family: var(--tracksies-font-body, var(--bricks-body-font-family, var(--global-body-font-family, inherit)));
 }
 
+/* Open, the panel must sit above a builder's sticky header. At 99999 an Oxygen
+   sticky header covered the panel's title and close button once the page was
+   scrolled (20 Nov 2026). Only while open, so the closed tab doesn't climb over
+   cookie banners and modals that expect to be on top. */
+.trustie-widget.is-open {
+	z-index: 2147483646;
+}
+
 /* Right position (default) - tab centered, panel full height */
 .trustie-widget--right {
 	right: 0;
@@ -208,8 +216,13 @@ body.elementor-default .breakdown-fill {
    animation vars; colour feedback does not. The palette can legitimately set
    secondary == widget header bg, which made the swap invisible, so derive the
    hover from the tab's OWN background instead. */
+/* The text colour changes WITH the background. Hover used to swap only the
+   background, so a light header (dark text) over a dark secondary gave dark
+   text on a dark tab (20 Nov 2026). Brand Hub pairs the secondary button
+   background with its own text colour, so use that pair. */
 .trustie-widget__tab:hover {
 	background: var(--tracksies-button-secondary-bg, var(--tracksies-color-secondary, var(--tracksies-widget-header-bg)));
+	color: var(--tracksies-button-secondary-text, var(--tracksies-widget-header-text, #fff));
 	box-shadow: var(--tracksies-shadow-card-hover, none);
 }
 

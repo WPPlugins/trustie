@@ -21,7 +21,10 @@ if ( defined( 'TRUSTIE_GOOGLE_VERSION' ) || class_exists( 'Trustie_Google', fals
 // Pro's Full access mode answers. Bumped so this copy beats an older bundled 1.0.0
 // from a sibling plugin: a 1.0.0 copy winning the loader race has no filter call,
 // and Pro's OAuth reviews would silently never be asked for.
-define( 'TRUSTIE_GOOGLE_VERSION', '1.1.0' );
+// 1.2.0 makes the saved Minimum Rating apply: get_reviews() and the shortcode
+// leave out individual reviews under it. Bumped for the same reason, since an
+// older copy winning the race would go on showing every review.
+define( 'TRUSTIE_GOOGLE_VERSION', '1.2.0' );
 define( 'TRUSTIE_GOOGLE_LOADED', true ); // Backward compat.
 
 /**
@@ -204,6 +207,42 @@ class Trustie_Google {
 	}
 
 	/**
+	 * Get the minimum rating for showing individual Google reviews.
+	 *
+	 * The Google settings tab has always offered this and saved it, and nothing
+	 * read it, so a site set to "4 stars and up" went on showing its 2 and 3
+	 * star reviews.
+	 *
+	 * Opt-in: the stored number only counts once the owner has chosen it. The
+	 * field used to pre-select 4, and saving that tab is how the API key and
+	 * Place ID get entered, so nearly every site holds a 4 nobody picked.
+	 * Honouring those would hide reviews on live sites the day this shipped.
+	 * The settings screens now set google_min_rating_chosen when the field is
+	 * saved, and until that is set every review shows, as it always has.
+	 *
+	 * Read from both stores, like the Place ID and API key.
+	 *
+	 * @return int 0 to 5. 0 and 1 both mean "show every review".
+	 */
+	public function get_min_rating() {
+		$chosen     = Tracksies_Helpers::get_setting( 'google_min_rating_chosen' );
+		$min_rating = Tracksies_Helpers::get_setting( 'google_min_rating' );
+
+		if ( null === $min_rating || '' === $min_rating ) {
+			$google     = get_option( 'trustie_google_settings', array() );
+			$google     = is_array( $google ) ? $google : array();
+			$min_rating = $google['google_min_rating'] ?? 0;
+			$chosen     = $google['google_min_rating_chosen'] ?? $chosen;
+		}
+
+		if ( empty( $chosen ) ) {
+			return 0;
+		}
+
+		return max( 0, min( 5, (int) $min_rating ) );
+	}
+
+	/**
 	 * Fetch reviews from Google Places API (New).
 	 *
 	 * @param string $place_id Google Place ID.
@@ -307,9 +346,17 @@ class Trustie_Google {
 	/**
 	 * Get cached reviews or fetch if needed.
 	 *
+	 * Individual reviews under the saved minimum rating are left out, so every
+	 * place that lists Google reviews (the widget, the reviews page, the reviews
+	 * toast) honours the setting without each having to remember it. The overall
+	 * rating and review count are untouched: they describe every review.
+	 *
+	 * @param bool $include_below_minimum True to get the whole sample, for a
+	 *                                    caller that counts ratings rather than
+	 *                                    showing reviews (the rating breakdown).
 	 * @return array|WP_Error Reviews data or error.
 	 */
-	public function get_reviews() {
+	public function get_reviews( $include_below_minimum = false ) {
 		// Same extension point the shortcode uses, so every caller sees the reviews
 		// the site actually has. The reviews page decides whether to show its Google
 		// tab by asking this method; without the filter it asked the Places API,
@@ -318,11 +365,41 @@ class Trustie_Google {
 		// then offered no tab to view them.
 		$data = apply_filters( 'trustie_google_reviews_data', null, array() );
 
-		if ( null !== $data ) {
+		if ( null === $data ) {
+			$data = $this->fetch_reviews();
+		}
+
+		if ( $include_below_minimum || ! is_array( $data ) || empty( $data['reviews'] ) || ! is_array( $data['reviews'] ) ) {
 			return $data;
 		}
 
-		return $this->fetch_reviews();
+		$data['reviews'] = $this->filter_by_min_rating( $data['reviews'], $this->get_min_rating() );
+
+		return $data;
+	}
+
+	/**
+	 * Leave out reviews rated under a minimum.
+	 *
+	 * @param array $reviews    Reviews, each with a 'rating'.
+	 * @param int   $min_rating Minimum rating to keep. 0 or 1 keeps everything.
+	 * @return array The kept reviews, re-indexed.
+	 */
+	private function filter_by_min_rating( $reviews, $min_rating ) {
+		$min_rating = (int) $min_rating;
+
+		if ( $min_rating <= 1 ) {
+			return array_values( $reviews );
+		}
+
+		return array_values(
+			array_filter(
+				$reviews,
+				static function ( $review ) use ( $min_rating ) {
+					return (int) ( $review['rating'] ?? 0 ) >= $min_rating;
+				}
+			)
+		);
 	}
 
 	/**
@@ -370,7 +447,8 @@ class Trustie_Google {
 		$atts = shortcode_atts( array(
 			'place_id'    => '',
 			'limit'       => 5,
-			'min_rating'  => 0,
+			// The saved Minimum Rating, unless this shortcode is given its own.
+			'min_rating'  => $this->get_min_rating(),
 			'show_photos' => 'true',
 			'layout'      => $default_layout, // grid, list, carousel, masonry
 			'columns'     => 2,
@@ -417,9 +495,7 @@ class Trustie_Google {
 		}
 
 		// Filter by minimum rating.
-		$reviews = array_filter( $data['reviews'], function( $review ) use ( $atts ) {
-			return $review['rating'] >= (int) $atts['min_rating'];
-		} );
+		$reviews = $this->filter_by_min_rating( $data['reviews'], (int) $atts['min_rating'] );
 
 		// Limit reviews.
 		$reviews = array_slice( $reviews, 0, (int) $atts['limit'] );

@@ -545,6 +545,9 @@ class Trustie_Settings {
 				'nonce'            => wp_create_nonce( 'trustie_google_test' ),
 				'testing'          => __( 'Testing...', 'trustie' ),
 				'connected'        => __( 'Connected!', 'trustie' ),
+				'stars'            => __( 'stars', 'trustie' ),
+				'reviews'          => __( 'reviews', 'trustie' ),
+				'saveReminder'     => __( 'These details aren\'t saved yet. Click Save Google Settings to keep them.', 'trustie' ),
 				'connectionFailed' => __( 'Connection failed.', 'trustie' ),
 				'connectionError'  => __( 'Connection error.', 'trustie' ),
 			),
@@ -1051,9 +1054,12 @@ class Trustie_Settings {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'trustie' ) ) );
 		}
 
+		// Test the details as typed when the screen sends them, so a key can be
+		// checked before it is saved; fall back to the saved ones. Matches the
+		// shared Trustie_Google handler, which answers this same action.
 		$settings = get_option( 'tracksies_settings', array() );
-		$api_key  = $settings['google_places_api_key'] ?? '';
-		$place_id = $settings['google_place_id'] ?? '';
+		$api_key  = isset( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : ( $settings['google_places_api_key'] ?? '' );
+		$place_id = isset( $_POST['place_id'] ) ? sanitize_text_field( wp_unslash( $_POST['place_id'] ) ) : ( $settings['google_place_id'] ?? '' );
 
 		if ( empty( $api_key ) ) {
 			wp_send_json_error( array( 'message' => __( 'Please enter an API key first.', 'trustie' ) ) );
@@ -1098,6 +1104,7 @@ class Trustie_Settings {
 				'name'    => $place_name,
 				'rating'  => $body['rating'] ?? 0,
 				'reviews' => $body['userRatingCount'] ?? 0,
+				'count'   => $body['userRatingCount'] ?? 0,
 			)
 		);
 	}
@@ -3348,7 +3355,11 @@ class Trustie_Settings {
 			$settings['google_places_api_key'] = sanitize_text_field( $input['api_key'] ?? '' );
 			$settings['google_place_id']       = sanitize_text_field( $input['place_id'] ?? '' );
 			$settings['google_reviews_count']  = max( 1, min( 10, absint( $input['reviews_count'] ?? 5 ) ) );
-			$settings['google_min_rating']     = max( 1, min( 5, absint( $input['min_rating'] ?? 4 ) ) );
+			$settings['google_min_rating']     = max( 1, min( 5, absint( $input['min_rating'] ?? 1 ) ) );
+			// Marks the minimum as the owner's choice. Values saved before this
+			// marker existed came from a select that pre-picked 4, so they are not
+			// read as a choice: Trustie_Google::get_min_rating() shows every review.
+			$settings['google_min_rating_chosen'] = 1;
 
 			update_option( 'tracksies_settings', $settings );
 
@@ -3595,15 +3606,24 @@ class Trustie_Settings {
 						<label for="google_min_rating"><?php esc_html_e( 'Minimum Rating', 'trustie' ); ?></label>
 					</th>
 					<td>
+						<?php
+						// A minimum saved before google_min_rating_chosen existed was never
+						// chosen (the select pre-picked 4) and is not applied, so show "all".
+						$google_min_shown = ! empty( $settings['google_min_rating_chosen'] ) ? (int) ( $settings['google_min_rating'] ?? 1 ) : 1;
+						?>
 						<select name="google_settings[min_rating]" id="google_min_rating">
 							<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
-								<option value="<?php echo esc_attr( $i ); ?>" <?php selected( $settings['google_min_rating'] ?? 4, $i ); ?>>
-									<?php echo esc_html( $i ); ?> <?php echo esc_html( _n( 'star', 'stars', $i, 'trustie' ) ); ?> <?php esc_html_e( 'and above', 'trustie' ); ?>
+								<option value="<?php echo esc_attr( $i ); ?>" <?php selected( $google_min_shown, $i ); ?>>
+									<?php if ( 1 === $i ) : ?>
+										<?php esc_html_e( 'Show all reviews', 'trustie' ); ?>
+									<?php else : ?>
+										<?php echo esc_html( $i ); ?> <?php echo esc_html( _n( 'star', 'stars', $i, 'trustie' ) ); ?> <?php esc_html_e( 'and above', 'trustie' ); ?>
+									<?php endif; ?>
 								</option>
 							<?php endfor; ?>
 						</select>
 						<p class="description">
-							<?php esc_html_e( 'Only display reviews with this rating or higher.', 'trustie' ); ?>
+							<?php esc_html_e( 'Only show individual Google reviews with this rating or higher. Your overall Google rating and review count always include every review.', 'trustie' ); ?>
 						</p>
 					</td>
 				</tr>

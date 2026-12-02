@@ -124,31 +124,64 @@
 		});
 
 		// Test connection.
+		//
+		// Tests the key and Place ID as typed, so a key can be checked before it
+		// is saved. Two handlers answer this action (the settings class and the
+		// shared Google class) and they return the review count under different
+		// names, so read either. If the typed details differ from the saved ones,
+		// say so: a test that passes on unsaved details still shows no reviews.
+		var $apiKey  = $( '#google_places_api_key' );
+		var $placeId = $( '#google_place_id' );
+		var savedApiKey  = $apiKey.val() || '';
+		var savedPlaceId = $placeId.val() || '';
+
+		function showResult( $result, colour, text ) {
+			$result.empty().append( $( '<span>' ).css( 'color', colour ).text( text ) );
+		}
+
 		$( '#test-google-connection' ).on( 'click', function() {
 			var $btn = $( this );
 			var $result = $( '#google-test-result' );
+			var apiKey  = $.trim( $apiKey.val() || '' );
+			var placeId = $.trim( $placeId.val() || '' );
+			var unsaved = apiKey !== $.trim( savedApiKey ) || placeId !== $.trim( savedPlaceId );
 
 			$btn.prop( 'disabled', true );
-			$result.html( '<span class="spinner is-active" style="float: none;"></span> ' + config.testing );
+			$result.html( '<span class="spinner is-active" style="float: none;"></span> ' );
+			$result.append( document.createTextNode( config.testing ) );
 
 			$.ajax({
 				url: trustieAdminSettings.ajaxUrl,
 				type: 'POST',
 				data: {
 					action: 'trustie_test_google_connection',
-					nonce: config.nonce
+					nonce: config.nonce,
+					api_key: apiKey,
+					place_id: placeId
 				},
 				success: function( response ) {
-					if ( response.success ) {
-						var detail = response.data.rating ? ' (' + response.data.rating + ' stars, ' + response.data.reviews + ' reviews)' : '';
-						$result.html( '<span style="color: #00a32a;">' + config.connected + detail + '</span>' );
+					var data = ( response && response.data ) || {};
+					if ( response && response.success ) {
+						var count  = ( typeof data.count !== 'undefined' ) ? data.count : data.reviews;
+						var detail = '';
+						if ( data.rating && typeof count !== 'undefined' ) {
+							detail = ' (' + data.rating + ' ' + ( config.stars || 'stars' ) + ', ' + count + ' ' + ( config.reviews || 'reviews' ) + ')';
+						}
+						var text = config.connected + detail;
+						if ( data.place_name || data.name ) {
+							text = config.connected + ' ' + ( data.place_name || data.name ) + detail;
+						}
+						if ( unsaved ) {
+							text += ' ' + ( config.saveReminder || "These details aren't saved yet. Save your settings to keep them." );
+						}
+						showResult( $result, unsaved ? '#996800' : '#00a32a', text );
 					} else {
-						$result.html( '<span style="color: #d63638;">' + ( response.data.message || config.connectionFailed ) + '</span>' );
+						showResult( $result, '#d63638', data.message || config.connectionFailed );
 					}
 					$btn.prop( 'disabled', false );
 				},
 				error: function() {
-					$result.html( '<span style="color: #d63638;">' + config.connectionError + '</span>' );
+					showResult( $result, '#d63638', config.connectionError );
 					$btn.prop( 'disabled', false );
 				}
 			});

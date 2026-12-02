@@ -35,7 +35,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 if ( defined( 'TRACKSIES_EMAIL_STYLE_VERSION' ) ) {
 	return;
 }
-define( 'TRACKSIES_EMAIL_STYLE_VERSION', '1.1.0' );
+define( 'TRACKSIES_EMAIL_STYLE_VERSION', '1.1.1' );
 
 if ( ! class_exists( 'Tracksies_Email_Style', false ) ) {
 
@@ -159,7 +159,7 @@ class Tracksies_Email_Style {
 			);
 		}
 
-		return self::fallback_shell( $inner_html, $site_name, $preheader );
+		return self::fallback_shell( $inner_html, $site_name, $preheader, (string) ( $args['unsubscribe_url'] ?? '' ) );
 	}
 
 	/**
@@ -269,12 +269,18 @@ class Tracksies_Email_Style {
 	 * put at the top of their body content. Flat 1px border, white background,
 	 * concrete Brand-Hub-default colours and fonts.
 	 *
-	 * @param string $inner_html Trusted, caller-composed body HTML.
-	 * @param string $site_name  Site name for the document title.
-	 * @param string $preheader  Inbox preview text.
+	 * The unsubscribe link goes under the card, in Brand Hub's footer wording.
+	 * Without it a customer email sent with no Brand Hub (Perkie on its own,
+	 * 26 Nov 2026) had no way out but the List-Unsubscribe header, which many
+	 * mail apps never show.
+	 *
+	 * @param string $inner_html      Trusted, caller-composed body HTML.
+	 * @param string $site_name       Site name for the document title.
+	 * @param string $preheader       Inbox preview text.
+	 * @param string $unsubscribe_url Unsubscribe link, or '' when there's nobody to unsubscribe.
 	 * @return string Complete email HTML document.
 	 */
-	private static function fallback_shell( $inner_html, $site_name, $preheader ) {
+	private static function fallback_shell( $inner_html, $site_name, $preheader, $unsubscribe_url = '' ) {
 		$body_style = 'margin:0; padding:0; background-color:#ffffff;'
 			. ' font-family:' . self::FALLBACK_FONT_BODY . ';'
 			. ' font-size:' . self::FALLBACK_FONT_SIZE . ';'
@@ -302,8 +308,32 @@ class Tracksies_Email_Style {
 			. '<tr><td style="' . esc_attr( $cell_style ) . '">'
 			. $inner_html // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted caller-composed HTML; see the wrap() security contract.
 			. '</td></tr></table>'
+			. self::fallback_unsubscribe_html( $unsubscribe_url )
 			. '</td></tr></table>'
 			. '</body></html>';
+	}
+
+	/**
+	 * The fallback shell's unsubscribe line, or '' when there's no link.
+	 *
+	 * @param string $unsubscribe_url Unsubscribe link.
+	 * @return string
+	 */
+	private static function fallback_unsubscribe_html( $unsubscribe_url ) {
+		if ( '' === (string) $unsubscribe_url ) {
+			return '';
+		}
+
+		$style = 'padding:16px 0 0; text-align:center;'
+			. ' font-family:' . self::FALLBACK_FONT_BODY . ';'
+			. ' font-size:12px; color:#646970;';
+
+		return '<table role="presentation" width="' . (int) self::CONTENT_WIDTH . '" cellpadding="0" cellspacing="0" border="0" style="max-width:100%;">'
+			. '<tr><td align="center" style="' . esc_attr( $style ) . '">'
+			. '<a href="' . esc_url( $unsubscribe_url ) . '" style="color:#646970;">'
+			. esc_html__( 'Unsubscribe from these emails', 'tracksies' )
+			. '</a>'
+			. '</td></tr></table>';
 	}
 
 	/**

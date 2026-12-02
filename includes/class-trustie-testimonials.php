@@ -674,8 +674,16 @@ class Trustie_Testimonials {
 		$message .= sprintf( __( "From: %1\$s (%2\$s)\n\n", 'trustie' ), $name, $email );
 		/* translators: %s: testimonial content */
 		$message .= sprintf( __( "Testimonial:\n%s\n\n", 'trustie' ), $testimonial );
-		/* translators: %s: edit URL */
-		$message .= sprintf( __( "Review and approve: %s\n", 'trustie' ), $edit_link );
+		// Say what the owner actually has to do. A testimonial that auto-approved
+		// is already live, and "Review and approve" sent owners looking for a
+		// pending item that wasn't there (queued 19 Nov 2026).
+		if ( 'publish' === get_post_status( $post_id ) ) {
+			/* translators: %s: edit URL */
+			$message .= sprintf( __( "It's already published on your site. View or edit it: %s\n", 'trustie' ), $edit_link );
+		} else {
+			/* translators: %s: edit URL */
+			$message .= sprintf( __( "Review and approve: %s\n", 'trustie' ), $edit_link );
+		}
 
 		$sent = wp_mail( $to, $subject, $message );
 

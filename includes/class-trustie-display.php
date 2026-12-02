@@ -366,7 +366,7 @@ class Trustie_Display {
 		// Apply Card Layout / Card Columns settings.
 		$layout_settings = get_option( 'trustie_layout_settings', array() );
 		$layout          = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
-			? $layout_settings['testimonials_page_layout']
+			? ( $layout_settings['testimonials_page_layout'] ?? 'grid' )
 			: 'grid';
 		$cols_desktop    = max( 1, min( 4, absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ) );
 		$cols_tablet     = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );
@@ -1054,7 +1054,7 @@ class Trustie_Display {
 		// Per-shortcode attributes still override.
 		$layout_settings  = get_option( 'trustie_layout_settings', array() );
 		$default_layout   = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
-			? $layout_settings['testimonials_page_layout']
+			? ( $layout_settings['testimonials_page_layout'] ?? 'grid' )
 			: 'grid';
 		$default_columns  = max( 1, min( 4, absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ) );
 		$cols_tablet      = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );

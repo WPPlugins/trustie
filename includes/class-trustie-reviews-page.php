@@ -86,7 +86,7 @@ class Trustie_Reviews_Page {
 		// (Trustie > Settings > Display Settings). Per-shortcode attributes still override.
 		$layout_settings = get_option( 'trustie_layout_settings', array() );
 		$default_grid    = in_array( $layout_settings['testimonials_page_layout'] ?? 'grid', array( 'grid', 'masonry' ), true )
-			? $layout_settings['testimonials_page_layout']
+			? ( $layout_settings['testimonials_page_layout'] ?? 'grid' )
 			: 'grid';
 		$default_columns = absint( $layout_settings['testimonials_page_columns'] ?? 2 ) ?: 2;
 		$cols_tablet     = max( 1, min( 3, absint( $layout_settings['testimonials_page_columns_tablet'] ?? 2 ) ) );
@@ -633,7 +633,9 @@ class Trustie_Reviews_Page {
 		}
 
 		$handler = Trustie_Google::get_instance();
-		$data    = $handler->get_reviews();
+		// The whole sample, including reviews under the saved Minimum Rating:
+		// this counts ratings, and a count that skipped the low ones would lie.
+		$data    = $handler->get_reviews( true );
 
 		// Handle the nested structure: get_reviews() returns { reviews: [...], place_name: ... }
 		if ( is_wp_error( $data ) || empty( $data['reviews'] ) ) {

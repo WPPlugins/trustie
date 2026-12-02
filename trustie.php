@@ -3,7 +3,7 @@
  * Plugin Name: Trustie
  * Plugin URI: https://docs.tracksies.com/docs/trustie-free/
  * Description: Reviews, testimonials, and Google reviews for WordPress. Display star ratings, collect testimonials, show Google Business reviews, and add a floating reviews widget, with or without WooCommerce.
- * Version: 1.1.30
+ * Version: 1.1.31
  * Author: Tracksies
  * Author URI: https://tracksies.com
  * License: GPL v2 or later
@@ -39,7 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Plugin constants.
  */
 if ( ! defined( 'TRUSTIE_VERSION' ) ) {
-	define( 'TRUSTIE_VERSION', '1.1.30' );
+	define( 'TRUSTIE_VERSION', '1.1.31' );
 }
 if ( ! defined( 'TRUSTIE_PLUGIN_FILE' ) ) {
 	define( 'TRUSTIE_PLUGIN_FILE', __FILE__ );
@@ -90,7 +90,7 @@ tracksies_register_shared( 'debug',           '1.4.4', TRUSTIE_PLUGIN_DIR . 'inc
 tracksies_register_shared( 'designer-api',    '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-designer-api.php' );
 tracksies_register_shared( 'widget',          '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-widget.php' );
 tracksies_register_shared( 'card-renderer',   '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-card-renderer.php' );
-tracksies_register_shared( 'google',          '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-google.php' );
+tracksies_register_shared( 'google',          '1.2.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-google.php' );
 tracksies_register_shared( 'schema',          '1.0.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-trustie-schema.php' );
 tracksies_register_shared( 'helpers',         '1.0.1', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-helpers.php' );
 tracksies_register_shared( 'nonce-refresh', '1.0.2', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-nonce-refresh.php' );
@@ -123,7 +123,7 @@ add_filter(
 );
 tracksies_register_shared( 'menu',            '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-menu.php' );
 tracksies_register_shared( 'settings',        '1.3.4', TRUSTIE_PLUGIN_DIR . 'includes/shared/class-tracksies-settings.php' );
-tracksies_register_shared( 'email-style',     '1.1.0', TRUSTIE_PLUGIN_DIR . 'includes/shared/email-templates/class-tracksies-email-style.php' );
+tracksies_register_shared( 'email-style',     '1.1.1', TRUSTIE_PLUGIN_DIR . 'includes/shared/email-templates/class-tracksies-email-style.php' );
 
 // Register Trustie Free features with the shared features system.
 // Loaded at file-load time so action hooks are registered before the features class fires them.
